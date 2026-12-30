@@ -1,6 +1,8 @@
 import type { NotePlace } from '../../api/review.ts'
 import { ArticulationButtons } from './ArticulationButtons.tsx'
 import { DynamicSelect } from './DynamicSelect.tsx'
+import { SpannerButtons } from './SpannerButtons.tsx'
+import { SPANNER_KINDS } from './useSpanners.ts'
 import styles from './NoteBox.module.css'
 import { describeReading } from '../../lib/readingText.ts'
 import { VerseFields } from './VerseFields.tsx'
@@ -11,6 +13,8 @@ type NoteEditLineProps = {
   isPinned: boolean
   corrections: NoteCorrections
   isSheetMistake: boolean
+  /** All notes of the score, to find the ones that follow. */
+  places: readonly NotePlace[]
 }
 
 /** Ticked once, it stays: taking the mark back is an undo, like every change of the user's own. */
@@ -33,7 +37,13 @@ function SheetMistakeTick({ isTicked, onTick }: { isTicked: boolean; onTick: () 
 }
 
 /** What the note says now, and, once the box is pinned, the keys that change it. */
-export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: NoteEditLineProps) {
+export function NoteEditLine({
+  place,
+  places,
+  isPinned,
+  corrections,
+  isSheetMistake,
+}: NoteEditLineProps) {
   if (place === undefined) {
     return null
   }
@@ -46,7 +56,7 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
       </p>
       <p className={styles.editHint}>
         {isPinned
-          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Shift+S N V O: staccato, tenuto, accent, marcato. I: insert. Shift+Delete: remove. Enter: it is right.'
+          ? 'Keys as in MuseScore. A to G, Up, Down (Ctrl: octave): pitch. - = +: flat, natural, sharp. 1 to 7: length, 5 is a quarter. Dot. 0 or Delete: rest. T: tie. Left, Right: next note. Ctrl+L: syllable (Down: next verse). Shift+S N V O: staccato, tenuto, accent, marcato. S, <, >: slur, hairpins; Shift+Left, Right: their end. I: insert. Shift+Delete: remove. Enter: it is right.'
           : 'Click to change.'}
       </p>
       {isPinned && readingOf(place).kind === 'note' && (
@@ -71,6 +81,14 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
         <DynamicSelect
           chosen={corrections.dynamicOf(place)}
           onChange={(dynamic) => corrections.changeDynamic({ place, dynamic })}
+        />
+      )}
+      {isPinned && (
+        <SpannerButtons
+          chosen={SPANNER_KINDS.filter(
+            (kind) => corrections.spannerEndOf({ place, kind }) !== null,
+          )}
+          onAction={(action) => corrections.changeSpanner({ place, places, action })}
         />
       )}
       {isPinned && (

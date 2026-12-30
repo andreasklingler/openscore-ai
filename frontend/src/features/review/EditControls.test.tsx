@@ -20,6 +20,8 @@ function correctionsWith(state: Pick<NoteCorrections, 'isSaving' | 'isNotSaved'>
     toggleArticulation: () => undefined,
     dynamicOf: () => null,
     changeDynamic: () => undefined,
+    spannerEndOf: () => null,
+    changeSpanner: () => undefined,
     undo: () => undefined,
     redo: () => undefined,
   } satisfies NoteCorrections

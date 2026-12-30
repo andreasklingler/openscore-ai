@@ -5,7 +5,7 @@ from typing import Literal, assert_never
 from pydantic import BaseModel, ConfigDict
 
 from app.api.review.notes import ReadingModel, reading_model
-from app.domain.review.corrections.correction_undo import (
+from app.domain.review.model.undone_changes import (
     UndoneArticulations,
     UndoneChange,
     UndoneDynamic,
@@ -14,10 +14,12 @@ from app.domain.review.corrections.correction_undo import (
     UndonePutBack,
     UndoneRemoval,
     UndoneReplacement,
+    UndoneSpanner,
     UndoneSyllable,
 )
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
+from app.domain.score.marks.spanners import SpannerKind
 
 
 class UndoneReplacementResponse(BaseModel):
@@ -99,6 +101,19 @@ class UndoneDynamicResponse(BaseModel):
     restored_dynamic: Dynamic | None
 
 
+class UndoneSpannerResponse(BaseModel):
+    """A slur or hairpin that is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["spanner"] = "spanner"
+    element_id: str
+    restored: ReadingModel
+    spanner_kind: SpannerKind
+    undone_end_element_id: str | None
+    restored_end_element_id: str | None
+
+
 class UndonePutBackResponse(BaseModel):
     """A put back bar that is as before; there is nothing to redo it from."""
 
@@ -117,6 +132,7 @@ UndoneNoteResponse = (
     | UndoneSyllableResponse
     | UndoneArticulationsResponse
     | UndoneDynamicResponse
+    | UndoneSpannerResponse
     | UndonePutBackResponse
 )
 
@@ -138,6 +154,14 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             return UndonePutBackResponse(element_id=undone.element_id)
         case UndoneSyllable() | UndoneArticulations() | UndoneDynamic():
             return _undone_annotation_response(undone)
+        case UndoneSpanner():
+            return UndoneSpannerResponse(
+                element_id=undone.element_id,
+                restored=reading_model(undone.restored),
+                spanner_kind=undone.kind,
+                undone_end_element_id=undone.undone_end_element_id,
+                restored_end_element_id=undone.restored_end_element_id,
+            )
         case UndoneMark():
             return UndoneMarkResponse(
                 element_id=undone.element_id, restored=reading_model(undone.restored)

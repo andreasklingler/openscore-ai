@@ -12,6 +12,7 @@ import { NoteSaveQueue } from './noteSaveQueue.ts'
 import { redoNote } from './redoNote.ts'
 import { NoteSteps, type NoteStepEvents } from './noteSteps.ts'
 import { useAnnotations } from './useAnnotations.ts'
+import { spannerActionOfKey } from './useSpanners.ts'
 import { articulationOfKey } from './useArticulations.ts'
 import { useSheetMistakeMarks } from './useSheetMistakeMarks.ts'
 
@@ -106,6 +107,11 @@ export function useNoteCorrections({
       annotations.toggleArticulation({ place, articulation })
       return true
     }
+    const action = spannerActionOfKey(key)
+    if (action !== undefined) {
+      annotations.changeSpanner({ place, places, action })
+      return true
+    }
     if (!isNoteKey(key)) {
       return false
     }
@@ -176,6 +182,8 @@ export function useNoteCorrections({
     toggleArticulation: annotations.toggleArticulation,
     dynamicOf: annotations.dynamicOf,
     changeDynamic: annotations.changeDynamic,
+    spannerEndOf: annotations.spannerEndOf,
+    changeSpanner: annotations.changeSpanner,
     undo,
     redo,
     isSaving,

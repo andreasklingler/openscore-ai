@@ -28,6 +28,7 @@ from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, 
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
+from app.domain.score.marks.spanners import SpannerKind
 from app.domain.score.views.note_places import NotePlace, places_of_notes
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.review_service import ReviewService, ScoreVersionKey
@@ -134,6 +135,15 @@ class NoteCorrectionRequest(StrictModel):
         return self
 
 
+class SpannerResponse(BaseModel):
+    """A slur or hairpin that starts at a note."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: SpannerKind
+    end_element_id: str
+
+
 class NotePlaceResponse(BaseModel):
     """Where one note or rest is on a page of the uploaded sheet, and what it says."""
 
@@ -161,6 +171,8 @@ class NotePlaceResponse(BaseModel):
     """The verses from the second on."""
     dynamic: Dynamic | None
     """The dynamic at its time and staff."""
+    spanners: list[SpannerResponse]
+    """The slurs and hairpins that start at it or its chord."""
     articulations: list[Articulation]
 
 
@@ -216,6 +228,10 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         syllable=place.syllable,
         further_syllables=list(place.further_syllables),
         dynamic=place.dynamic,
+        spanners=[
+            SpannerResponse(kind=spanner.kind, end_element_id=spanner.end_element_id)
+            for spanner in place.spanners
+        ],
         articulations=list(place.articulations),
         staff_bar_id=place.staff_bar_id,
         onset=float(place.onset),

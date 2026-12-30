@@ -10,7 +10,6 @@ from app.domain.review.ai_solving.resolutions import Resolution
 from app.domain.review.corrections.automatic_corrections import apply_automatic_corrections
 from app.domain.review.corrections.correction_undo import (
     ScoresAroundCorrection,
-    UndoneChange,
     last_correction,
     undo_correction,
     undone_change,
@@ -25,6 +24,9 @@ from app.domain.review.corrections.user_correction import (
 from app.domain.review.model.recorded_decisions import (
     RecordedDecision,
     sheet_mistake_element_ids,
+)
+from app.domain.review.model.undone_changes import (
+    UndoneChange,
 )
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score

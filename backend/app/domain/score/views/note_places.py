@@ -24,8 +24,10 @@ from app.domain.score.marks.lyrics import (
     further_syllables,
     written_syllable,
 )
+from app.domain.score.marks.spanners import Spanner
 from app.domain.score.model.events import (
     Chord,
+    Event,
     Note,
     Rest,
     articulations_of_event,
@@ -60,6 +62,7 @@ class NotePlace:
         syllable: The syllable of the first verse with its hyphens; empty if none.
         further_syllables: The verses from the second to the note's last one.
         dynamic: The dynamic at its time and staff.
+        spanners: The slurs and hairpins that start at it or its chord.
         articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
 
@@ -78,6 +81,7 @@ class NotePlace:
     syllable: str
     further_syllables: tuple[str, ...]
     dynamic: Dynamic | None
+    spanners: tuple[Spanner, ...]
     articulations: tuple[Articulation, ...]
 
 
@@ -144,7 +148,13 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         further_syllables=further_syllables(lyrics),
         articulations=articulations_of_event(placed.timed_event.event),
         dynamic=dynamic_at(measure=measure, place=direction_place),
+        spanners=_spanners_from(event=placed.timed_event.event, part=context.part),
     )
+
+
+def _spanners_from(*, event: Event, part: Part) -> tuple[Spanner, ...]:
+    ids = {element.element_id for element in notes_and_rests_of_event(event)}
+    return tuple(spanner for spanner in part.spanners if spanner.start_element_id in ids)
 
 
 def _placed_events(voice_lines: tuple[TimedVoiceLine, ...]) -> Iterator[_PlacedEvent]:

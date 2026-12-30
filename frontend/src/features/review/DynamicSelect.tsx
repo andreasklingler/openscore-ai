@@ -1,4 +1,4 @@
-import type { Dynamic } from '../../api/noteShapes.ts'
+import type { Dynamic } from '../../api/noteSigns.ts'
 import styles from './NoteBox.module.css'
 
 /** From very soft to very loud, then the sudden accents. */

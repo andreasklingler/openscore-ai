@@ -121,3 +121,15 @@ def test_a_start_before_a_failed_page_is_not_reported() -> None:
     )
 
     assert check_spanner_ends(context) == ()
+
+
+def test_a_start_that_an_added_slur_joins_is_not_reported() -> None:
+    score = _score_with_unpaired_end(SpannerEndKind.SLUR_START)
+    slur = Spanner(
+        kind=SpannerKind.SLUR,
+        start_element_id=element_id_from_text(FIRST_NOTE),
+        end_element_id=element_id_from_text(SECOND_NOTE),
+    )
+    joined_part = replace(score.parts[0], spanners=(slur,))
+
+    assert check_spanner_ends(_context(replace(score, parts=(joined_part,)))) == ()

@@ -41,7 +41,9 @@ Enter to keep it as read, closing the
 issues about it and locking its bar of that voice against the AI. A tick "The sheet is wrong here" keeps what was
 written and colours the note teal. Buttons in the box, and MuseScore's keys (Shift+`S`, `N`, `V`, `O`), put articulations on a note
 and take them off. A list in the box sets the dynamic at the note, which stands in the bar, not in
-a voice: it locks nothing and the history does not list it. Ctrl+`L` or `L` edits the syllable (in the field, Down and Up move between verses); hyphens (`Ky-`, `-ri-`, `-e`)
+a voice: it locks nothing and the history does not list it. `S`, `<` and `>` put a slur or hairpin
+from the note to the next one of its voice (and take it off), Shift with Left or Right moves its
+end; these lock and list nothing either. Ctrl+`L` or `L` edits the syllable (in the field, Down and Up move between verses); hyphens (`Ky-`, `-ri-`, `-e`)
 join it to its word. The box shows the new reading
 at once and saves behind. Tied notes keep their pitch and chords their length for now; neither can be removed.
 

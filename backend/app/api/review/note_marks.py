@@ -14,16 +14,21 @@ from app.api.review.notes import (
 from app.api.review.undone_notes import UndoneNoteResponse, undone_response
 from app.domain.jobs.job import JobId
 from app.domain.jobs.score_versions import FIRST_SCORE_VERSION, ScoreVersion
-from app.domain.review.corrections.annotation_changes import ArticulationChange, DynamicChange
+from app.domain.review.corrections.annotation_changes import (
+    ArticulationChange,
+    DynamicChange,
+    SpannerChange,
+)
 from app.domain.review.corrections.user_correction import (
     SheetMistake,
     SubmittedCorrection,
     SyllableChange,
 )
-from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import FIRST_VERSE_NUMBER
+from app.domain.score.marks.spanners import SpannerKind
 from app.services.review.note_corrections import NoteCorrectionService, UndoRequest
 
 
@@ -73,6 +78,14 @@ class ArticulationRequest(NoteRequest):
         return articulations
 
 
+class SpannerRequest(NoteRequest):
+    """Set where the slur or hairpin that starts at a note or rest ends; null removes it."""
+
+    spanner_kind: SpannerKind
+    expected_end_element_id: str | None
+    end_element_id: str | None
+
+
 class DynamicRequest(NoteRequest):
     """Set the dynamic where a note or rest stands."""
 
@@ -112,6 +125,7 @@ def create_note_marks_router(note_correction_service: NoteCorrectionService) -> 
     _add_syllable_route(router=router, note_correction_service=note_correction_service)
     _add_articulation_route(router=router, note_correction_service=note_correction_service)
     _add_dynamic_route(router=router, note_correction_service=note_correction_service)
+    _add_spanner_route(router=router, note_correction_service=note_correction_service)
     return router
 
 
@@ -236,3 +250,39 @@ def _add_dynamic_route(
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,
     )
+
+
+def _add_spanner_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def set_spanner(job_id: UUID, spanner_request: SpannerRequest) -> None:
+        """Add, move the end of or remove a slur or hairpin, as the next score version."""
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=_spanner_change(spanner_request),
+                seen_score_version=ScoreVersion(spanner_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-spanners",
+        endpoint=set_spanner,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+
+
+def _spanner_change(spanner_request: SpannerRequest) -> SpannerChange:
+    return SpannerChange(
+        element_id=element_id_from_text(spanner_request.element_id),
+        expected=reading_of_model(spanner_request.expected),
+        kind=spanner_request.spanner_kind,
+        expected_end_element_id=_optional_element_id(spanner_request.expected_end_element_id),
+        end_element_id=_optional_element_id(spanner_request.end_element_id),
+    )
+
+
+def _optional_element_id(text: str | None) -> ElementId | None:
+    return None if text is None else element_id_from_text(text)

@@ -5,12 +5,18 @@ from http import HTTPStatus
 from itertools import chain
 
 from app.domain.jobs.score_versions import ScoreVersionConflictError
-from app.domain.review.model.edits import SetArticulations, SetDynamic, SetLyrics
+from app.domain.review.model.edits import (
+    SetArticulations,
+    SetDynamic,
+    SetLyrics,
+    SetSpanner,
+)
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
+from app.domain.score.marks.spanners import SpannerKind
 from app.domain.score.model.events import (
     Event,
     Note,
@@ -20,6 +26,7 @@ from app.domain.score.model.events import (
 )
 from app.domain.score.model.score import Score
 from app.domain.score.views.direction_places import direction_place_of, dynamic_at
+from app.domain.score.views.spanners_at import is_later, part_with_element, spanner_from
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.domain.shared.validation import InvalidDomainValueError
 
@@ -56,7 +63,19 @@ class DynamicChange:
     dynamic: Dynamic | None
 
 
-AnnotationChange = SyllableChange | ArticulationChange | DynamicChange
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpannerChange:
+    """Where the slur or hairpin that starts at a note or rest ends."""
+
+    element_id: ElementId
+    expected: EventReading
+    kind: SpannerKind
+    expected_end_element_id: ElementId | None
+    end_element_id: ElementId | None
+    """None removes it."""
+
+
+AnnotationChange = SyllableChange | ArticulationChange | DynamicChange | SpannerChange
 
 
 class ImpossibleCorrectionError(OpenScoreError):
@@ -74,8 +93,8 @@ def changed_note_error() -> ScoreVersionConflictError:
 
 def annotation_edit(
     *, shown_score: Score, change: AnnotationChange
-) -> SetLyrics | SetArticulations | SetDynamic:
-    """The edit for a change of a syllable, articulation or dynamic, if it is still as seen.
+) -> SetLyrics | SetArticulations | SetDynamic | SetSpanner:
+    """The edit for a change of a syllable, mark, dynamic or slur, if it is still as seen.
 
     Raises:
         ScoreVersionConflictError: If it changed in the meantime.
@@ -83,6 +102,8 @@ def annotation_edit(
     """
     if isinstance(change, DynamicChange):
         return _dynamic_edit(shown_score=shown_score, change=change)
+    if isinstance(change, SpannerChange):
+        return _spanner_edit(shown_score=shown_score, change=change)
     event = _event_of(score=shown_score, element_id=change.element_id)
     if isinstance(change, ArticulationChange):
         return _articulation_edit(event=event, change=change)
@@ -103,6 +124,24 @@ def _dynamic_edit(*, shown_score: Score, change: DynamicChange) -> SetDynamic:
         place=found.place,
         dynamic=change.dynamic,
     )
+
+
+def _spanner_edit(*, shown_score: Score, change: SpannerChange) -> SetSpanner:
+    part = part_with_element(score=shown_score, element_id=change.element_id)
+    if part is None:
+        raise changed_note_error()
+    shown = spanner_from(score=shown_score, element_id=change.element_id, kind=change.kind)
+    shown_end_id = None if shown is None else shown.end_element_id
+    if shown_end_id != change.expected_end_element_id:
+        raise changed_note_error()
+    end_id = change.end_element_id
+    if end_id == shown_end_id:
+        message = "The slur or hairpin is already like this."
+        raise ImpossibleCorrectionError(message=message)
+    if end_id is not None and not is_later(part=part, element_id=end_id, than=change.element_id):
+        message = "A slur or hairpin has to end on a later note of the same voice."
+        raise ImpossibleCorrectionError(message=message)
+    return SetSpanner(element_id=change.element_id, kind=change.kind, end_element_id=end_id)
 
 
 def _event_of(*, score: Score, element_id: ElementId) -> Event:

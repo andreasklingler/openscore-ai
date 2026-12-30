@@ -19,6 +19,7 @@ from app.domain.review.corrections.annotation_changes import (
     ArticulationChange,
     DynamicChange,
     ImpossibleCorrectionError,
+    SpannerChange,
     SyllableChange,
     annotation_edit,
     changed_note_error,
@@ -262,7 +263,7 @@ def _user_edit(
         case SheetMistake():
             # What was written stays; the record keeps the mark and locks the bar.
             return ReplaceEvent(element_id=correction.element_id, replacement=correction.expected)
-        case SyllableChange() | ArticulationChange() | DynamicChange():
+        case SyllableChange() | ArticulationChange() | DynamicChange() | SpannerChange():
             # The shown note: only an AI change may have made it a note.
             return annotation_edit(shown_score=shown_score, change=correction)
         case NoteRemoval():
@@ -317,8 +318,8 @@ def _require_chord_stays_whole(correction: NoteCorrection) -> None:
 def _ai_edits_to_keep(
     *, correction: UserNoteChange, ai_changes: tuple[tuple[ScoreEdit, ...], ...]
 ) -> list[ScoreEdit]:
-    """A dynamic locks no notes, so the AI's changes of the bar need no saving with it."""
-    if isinstance(correction, DynamicChange):
+    """A dynamic or slur locks no notes, so the AI's changes need no saving with it."""
+    if isinstance(correction, DynamicChange | SpannerChange):
         return []
     voice_id = voice_id_of_element(correction.element_id)
     return _ai_edits_in_voice(voice_id=voice_id, ai_changes=ai_changes)

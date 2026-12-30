@@ -1,3 +1,5 @@
+/** Keys that mean something else with Shift held. */
+const SHIFTED_KEYS: ReadonlySet<string> = new Set(['Delete', 'ArrowLeft', 'ArrowRight'])
 /** The letters that name a step: A to G. */
 const STEP_LETTER = /^[a-g]$/i
 
@@ -16,6 +18,6 @@ export function keyNameOf(event: KeyboardEvent): string {
   if (STEP_LETTER.test(event.key)) {
     return event.shiftKey ? `Shift+${event.key.toUpperCase()}` : event.key.toLowerCase()
   }
-  const isShiftDelete = event.shiftKey && event.key === 'Delete'
-  return isShiftDelete ? 'Shift+Delete' : event.key
+  const hasShiftName = event.shiftKey && SHIFTED_KEYS.has(event.key)
+  return hasShiftName ? `Shift+${event.key}` : event.key
 }

@@ -21,6 +21,7 @@ from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySign
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import DirectionPlace, Dynamic
 from app.domain.score.marks.lyrics import Lyric
+from app.domain.score.marks.spanners import SpannerKind
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.shared.validation import require_at_least
 
@@ -119,6 +120,29 @@ class SetDynamic:
         """Check the element id formats."""
         require_valid_element_id(self.element_id)
         require_valid_element_id(self.measure_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetSpanner:
+    """Let a slur or hairpin start at a note or rest and end at another, or remove it.
+
+    It replaces the one of this kind that starts there.
+
+    Attributes:
+        element_id: The note or rest where it starts.
+        kind: Slur or hairpin.
+        end_element_id: The note or rest where it ends; none removes it.
+    """
+
+    element_id: ElementId
+    kind: SpannerKind
+    end_element_id: ElementId | None
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        if self.end_element_id is not None:
+            require_valid_element_id(self.end_element_id)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -287,6 +311,9 @@ class SetVoice:
         require_valid_element_id(self.element_id)
 
 
+MarkBesideNotes = SetDynamic | SetSpanner
+"""Edits of signs that say nothing about a note: they claim nothing from the AI."""
+
 type ScoreEdit = (
     ReplaceEvent
     | KeepAsRead
@@ -294,6 +321,7 @@ type ScoreEdit = (
     | SetLyrics
     | SetArticulations
     | SetDynamic
+    | SetSpanner
     | SetPrintedKeySignature
     | SetPrintedClef
     | AppendRest
@@ -315,7 +343,9 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
             return voice_id_of_bar(measure_id=edit.element_id, voice_number=number)
         case ReplaceEvent() | SetLyrics() | SetArticulations() | RemoveTie() | RemoveEvent():
             return voice_id_of_element(edit.element_id)
-        case SetPrintedKeySignature() | SetPrintedClef() | SetDynamic() | KeepAsRead():
+        case (
+            SetPrintedKeySignature() | SetPrintedClef() | SetDynamic() | SetSpanner() | KeepAsRead()
+        ):
             return None
         case _:
             assert_never(edit)

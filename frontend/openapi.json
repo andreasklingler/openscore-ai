@@ -1033,6 +1033,13 @@
           "reading": {
             "$ref": "#/components/schemas/ReadingModel"
           },
+          "spanners": {
+            "items": {
+              "$ref": "#/components/schemas/SpannerResponse"
+            },
+            "title": "Spanners",
+            "type": "array"
+          },
           "staff_bar_id": {
             "title": "Staff Bar Id",
             "type": "string"
@@ -1058,6 +1065,7 @@
           "syllable",
           "further_syllables",
           "dynamic",
+          "spanners",
           "articulations"
         ],
         "title": "NotePlaceResponse",
@@ -2278,6 +2286,105 @@
         "title": "SheetMistakesResponse",
         "type": "object"
       },
+      "SpannerKind": {
+        "description": "What reaches from the start to the end.",
+        "enum": [
+          "slur",
+          "crescendo",
+          "diminuendo"
+        ],
+        "title": "SpannerKind",
+        "type": "string"
+      },
+      "SpannerRequest": {
+        "additionalProperties": false,
+        "description": "Set where the slur or hairpin that starts at a note or rest ends; null removes it.",
+        "properties": {
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "end_element_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Element Id"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_end_element_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected End Element Id"
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          },
+          "spanner_kind": {
+            "$ref": "#/components/schemas/SpannerKind"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "spanner_kind",
+          "expected_end_element_id",
+          "end_element_id"
+        ],
+        "title": "SpannerRequest",
+        "type": "object"
+      },
+      "SpannerResponse": {
+        "description": "A slur or hairpin that starts at a note.",
+        "properties": {
+          "end_element_id": {
+            "title": "End Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SpannerKind"
+          }
+        },
+        "required": [
+          "kind",
+          "end_element_id"
+        ],
+        "title": "SpannerResponse",
+        "type": "object"
+      },
       "StaffChoiceRequest": {
         "additionalProperties": false,
         "description": "The user's answer for one staff.",
@@ -2835,6 +2942,58 @@
           "restored"
         ],
         "title": "UndoneReplacementResponse",
+        "type": "object"
+      },
+      "UndoneSpannerResponse": {
+        "description": "A slur or hairpin that is as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "spanner",
+            "default": "spanner",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_end_element_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored End Element Id"
+          },
+          "spanner_kind": {
+            "$ref": "#/components/schemas/SpannerKind"
+          },
+          "undone_end_element_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone End Element Id"
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "spanner_kind",
+          "undone_end_element_id",
+          "restored_end_element_id"
+        ],
+        "title": "UndoneSpannerResponse",
         "type": "object"
       },
       "UndoneSyllableResponse": {
@@ -3629,6 +3788,9 @@
                       "$ref": "#/components/schemas/UndoneDynamicResponse"
                     },
                     {
+                      "$ref": "#/components/schemas/UndoneSpannerResponse"
+                    },
+                    {
                       "$ref": "#/components/schemas/UndonePutBackResponse"
                     }
                   ],
@@ -3845,6 +4007,53 @@
           }
         },
         "summary": "Remove Note",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-spanners": {
+      "post": {
+        "description": "Add, move the end of or remove a slur or hairpin, as the next score version.",
+        "operationId": "set_spanner_api_v1_jobs__job_id__note_spanners_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpannerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Spanner",
         "tags": [
           "review"
         ]
