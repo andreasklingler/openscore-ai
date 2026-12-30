@@ -72,16 +72,22 @@ class ScoreChecker:
         )
         part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
         music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues)
-        doubts = without_confirmed_doubts(issues=music_issues, score=score)
+        kept_issues = without_confirmed_doubts(issues=music_issues, score=score)
         found_issues = resolved_issues(
-            issues=doubts, resolutions=inputs.resolutions, corrections=corrections
+            issues=kept_issues, resolutions=inputs.resolutions, corrections=corrections
         )
+        confirmed_issues = confirmed_doubts_as_settled(
+            issues=music_issues,
+            kept_issues=kept_issues,
+            answered_issue_ids=corrections.handled_issue_ids,
+        )
+        words_issues = await anyio.to_thread.run_sync(_filled_words, score, inputs)
         listed_issues = (
             *page_issues_of(inputs),
             *corrections.issues,
             *found_issues,
-            *confirmed_doubts_as_settled(issues=music_issues, kept_issues=doubts),
-            *filled_words_issues(score=score, sheets=inputs.part_sheets),
+            *confirmed_issues,
+            *words_issues,
         )
         issues = open_issues_in_review_order(
             issues=listed_issues,
@@ -153,6 +159,11 @@ def _judged_part_sheet_issue_ids(resolutions: tuple[Resolution, ...]) -> frozens
         if is_about_part_sheet and resolution.issue_id is not None:
             judged_issue_ids.add(resolution.issue_id)
     return frozenset(judged_issue_ids)
+
+
+def _filled_words(score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:
+    """Lining up a sheet takes a while, so this runs in a worker thread."""
+    return filled_words_issues(score=score, sheets=inputs.part_sheets)
 
 
 def page_issues_of(inputs: CheckInputs) -> tuple[ReviewIssue, ...]:

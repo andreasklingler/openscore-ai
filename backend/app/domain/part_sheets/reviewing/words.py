@@ -81,17 +81,30 @@ def fill_words_from_sheets(*, score: Score, comparisons: tuple[PartComparison, .
     """As `score_with_words_from_sheets`, and tell which bars each sheet filled."""
     bar_ids_by_sheet: dict[int, tuple[ElementId, ...]] = {}
     for comparison in comparisons:
-        lyrics_by_note_id: dict[ElementId, tuple[Lyric, ...]] = {}
-        filled_bar_ids: list[ElementId] = []
-        for bar in _bars_without_words(replace(comparison, score=score)):
-            bar_lyrics = _sheet_lyrics_by_note_id(bar)
-            if bar_lyrics:
-                lyrics_by_note_id.update(bar_lyrics)
-                filled_bar_ids.append(bar.measure_id)
-        score = _score_with_lyrics(score=score, lyrics_by_note_id=lyrics_by_note_id)
-        if filled_bar_ids:
-            bar_ids_by_sheet[comparison.sheet_source_number] = tuple(filled_bar_ids)
+        lyrics_by_bar_id = _sheet_lyrics_by_bar_id(replace(comparison, score=score))
+        if lyrics_by_bar_id:
+            bar_ids_by_sheet[comparison.sheet_source_number] = tuple(lyrics_by_bar_id)
+            score = _score_with_bar_lyrics(score=score, lyrics_by_bar_id=lyrics_by_bar_id)
     return SheetFill(score=score, bar_ids_by_sheet=bar_ids_by_sheet)
+
+
+def _sheet_lyrics_by_bar_id(comparison: PartComparison) -> dict[ElementId, LyricsByNoteId]:
+    """What the sheet has to give each bar without words; bars it gives nothing are left out."""
+    lyrics_by_bar_id: dict[ElementId, LyricsByNoteId] = {}
+    for bar in _bars_without_words(comparison):
+        bar_lyrics = _sheet_lyrics_by_note_id(bar)
+        if bar_lyrics:
+            lyrics_by_bar_id[bar.measure_id] = bar_lyrics
+    return lyrics_by_bar_id
+
+
+def _score_with_bar_lyrics(
+    *, score: Score, lyrics_by_bar_id: dict[ElementId, LyricsByNoteId]
+) -> Score:
+    lyrics_by_note_id: dict[ElementId, tuple[Lyric, ...]] = {}
+    for bar_lyrics in lyrics_by_bar_id.values():
+        lyrics_by_note_id.update(bar_lyrics)
+    return _score_with_lyrics(score=score, lyrics_by_note_id=lyrics_by_note_id)
 
 
 def _bars_without_words(comparison: PartComparison) -> list[PairedBar]:

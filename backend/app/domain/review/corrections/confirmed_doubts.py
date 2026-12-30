@@ -12,6 +12,7 @@ from fractions import Fraction
 from itertools import chain
 
 from app.domain.review.model.edits import ReplaceEvent, ScoreEdit
+from app.domain.review.model.issue_id import IssueId
 from app.domain.review.model.issues import IssueLevel, ReviewIssue
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0
@@ -26,7 +27,7 @@ PITCH_DOUBT_CHECK_NAMES = frozenset({"low_confidence", "note_head_position"})
 
 CONFIRMING_PLACES_NEEDED = 2
 
-CONFIRMED_PREFIX = "Kept, because other parts have the same pitch. "
+CONFIRMED_PREFIX = "Not asked, because other parts have the same pitch. "
 
 _PITCH_CLASSES = 12
 
@@ -103,22 +104,27 @@ def without_confirmed_doubts(
 
 
 def confirmed_doubts_as_settled(
-    *, issues: tuple[ReviewIssue, ...], kept_issues: tuple[ReviewIssue, ...]
+    *,
+    issues: tuple[ReviewIssue, ...],
+    kept_issues: tuple[ReviewIssue, ...],
+    answered_issue_ids: frozenset[IssueId],
 ) -> tuple[ReviewIssue, ...]:
     """The doubts that were dropped, closed but still listed, so none disappears unseen.
 
     Args:
         issues: The issues found on the score.
         kept_issues: What `without_confirmed_doubts` left of them.
+        answered_issue_ids: Doubts the AI's change dealt with, or the user took back; the
+            entry of that change stands for them.
 
     Returns:
         The other issues, settled, in their order.
     """
-    kept_ids = {issue.issue_id for issue in kept_issues}
+    listed_ids = {issue.issue_id for issue in kept_issues} | answered_issue_ids
     return tuple(
         replace(issue, is_settled=True, message=f"{CONFIRMED_PREFIX}{issue.message}")
         for issue in issues
-        if issue.issue_id not in kept_ids
+        if issue.issue_id not in listed_ids
     )
 
 

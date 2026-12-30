@@ -49,11 +49,12 @@ def filled_words_issues(
     """One settled entry per sheet whose words fill bars, so the user sees where they are from."""
     comparisons = tuple(_comparison_of_sheet(score=score, sheet=sheet) for sheet in sheets)
     fill = fill_words_from_sheets(score=score, comparisons=comparisons)
-    return tuple(
-        _filled_words_issue(score=score, sheet=sheet, bar_ids=fill.bar_ids_by_sheet[number])
-        for sheet in sheets
-        if (number := sheet.source_number) in fill.bar_ids_by_sheet
-    )
+    issues: list[ReviewIssue] = []
+    for sheet in sheets:
+        bar_ids = fill.bar_ids_by_sheet.get(sheet.source_number)
+        if bar_ids is not None:
+            issues.append(_filled_words_issue(score=score, sheet=sheet, bar_ids=bar_ids))
+    return tuple(issues)
 
 
 def _filled_words_issue(
