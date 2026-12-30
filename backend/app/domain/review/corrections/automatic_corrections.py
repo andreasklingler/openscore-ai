@@ -14,6 +14,7 @@ from app.domain.review.model.recorded_decisions import (
     accepted_issue_ids,
     voices_corrected_by_user,
 )
+from app.domain.score.basics.element_id import ElementId
 from app.domain.score.model.score import Score
 
 
@@ -47,13 +48,20 @@ def apply_automatic_corrections(
 def _user_changes(decisions: tuple[RecordedDecision, ...]) -> UserChanges:
     return UserChanges(
         undone_issue_ids=accepted_issue_ids(decisions),
-        # An undone correction counts too: the user said what the note is.
-        edited_element_ids=frozenset(
-            edit.element_id
-            for decision in decisions
-            for edit in decision.accepted_edits
-            # A dynamic says nothing about the note, so the AI may still change it.
-            if not isinstance(edit, SetDynamic)
-        ),
+        edited_element_ids=_elements_edited_by_user(decisions),
         locked_voice_ids=voices_corrected_by_user(decisions),
     )
+
+
+def _elements_edited_by_user(decisions: tuple[RecordedDecision, ...]) -> frozenset[ElementId]:
+    """The notes and rests an edit of the user says something about; a dynamic says nothing.
+
+    An undone correction counts too: the user said what the note is.
+    """
+    element_ids: set[ElementId] = set()
+    for decision in decisions:
+        for edit in decision.accepted_edits:
+            is_about_the_note = not isinstance(edit, SetDynamic)
+            if is_about_the_note:
+                element_ids.add(edit.element_id)
+    return frozenset(element_ids)
