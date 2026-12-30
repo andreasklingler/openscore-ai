@@ -39,13 +39,9 @@ from app.domain.review.model.edits.note_edit_types import (
 )
 from app.domain.review.model.edits.score_edit import ScoreEdit
 from app.domain.review.model.edits.sign_edit_types import (
+    MarkBesideNotes,
     SetArticulations,
-    SetDynamic,
     SetLyrics,
-    SetRepeatSigns,
-    SetSpanner,
-    SetTimeSignature,
-    SetWords,
 )
 from app.domain.review.model.issues.review_issue import SuggestedFix
 from app.domain.score.basics.element_id import ElementId
@@ -88,13 +84,13 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
     Raises:
         StaleEditError: If the edit's target no longer exists or no longer fits the edit.
     """
+    if isinstance(edit, MarkBesideNotes):
+        return score_with_sign(score=score, edit=edit)
     match edit:
         case KeepAsRead():
             return score
         case SetArticulations():
             return _score_with_articulations(score=score, edit=edit)
-        case SetDynamic() | SetWords() | SetRepeatSigns() | SetTimeSignature() | SetSpanner():
-            return score_with_sign(score=score, edit=edit)
         case ReplaceEvent() | SetLyrics() | RemoveTie():
             old_element = _find_note_or_rest(score=score, element_id=edit.element_id)
             new_element = changed_element(element=old_element, edit=edit)

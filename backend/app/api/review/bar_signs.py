@@ -1,9 +1,10 @@
-"""The routes that change what holds for a whole bar: repeat signs and the time signature."""
+"""The routes that change what holds for a whole bar: repeat signs, time and key."""
 
 from http import HTTPStatus
 from uuid import UUID
 
 from fastapi import APIRouter
+from pydantic import Field
 
 from app.api.review.notes import NoteRequest
 from app.api.review.reading_models import (
@@ -20,8 +21,10 @@ from app.domain.review.corrections.user.annotation_changes import (
     RepeatChange,
     TimeSignatureChange,
 )
+from app.domain.review.corrections.user.key_change import KeySignatureChange
 from app.domain.review.corrections.user.user_correction import SubmittedCorrection
 from app.domain.score.basics.element_id import element_id_from_text
+from app.domain.score.basics.signatures import ALLOWED_FIFTHS, KeySignature
 from app.services.review.note_corrections import NoteCorrectionService
 
 
@@ -39,6 +42,13 @@ class TimeSignatureRequest(NoteRequest):
     time_signature: NewTimeSignatureModel
 
 
+class KeySignatureRequest(NoteRequest):
+    """Set the key from the bar a note or rest stands in, as its part writes it."""
+
+    expected_key_fifths: int | None = Field(ge=ALLOWED_FIFTHS[0], le=ALLOWED_FIFTHS[-1])
+    key_fifths: int = Field(ge=ALLOWED_FIFTHS[0], le=ALLOWED_FIFTHS[-1])
+
+
 def create_bar_signs_router(note_correction_service: NoteCorrectionService) -> APIRouter:
     """Build the routes around `note_correction_service`.
 
@@ -48,6 +58,7 @@ def create_bar_signs_router(note_correction_service: NoteCorrectionService) -> A
     router = APIRouter(tags=["review"])
     _add_repeat_route(router=router, note_correction_service=note_correction_service)
     _add_time_signature_route(router=router, note_correction_service=note_correction_service)
+    _add_key_signature_route(router=router, note_correction_service=note_correction_service)
     return router
 
 
@@ -102,6 +113,37 @@ def _add_time_signature_route(
     router.add_api_route(
         path="/api/v1/jobs/{job_id}/note-time-signature",
         endpoint=set_time_signature,
+        methods=["POST"],
+        status_code=HTTPStatus.NO_CONTENT,
+        response_model=None,
+    )
+
+
+def _add_key_signature_route(
+    *, router: APIRouter, note_correction_service: NoteCorrectionService
+) -> None:
+    def set_key_signature(job_id: UUID, key_request: KeySignatureRequest) -> None:
+        """Change the key from a note's bar in every part; the notes follow it."""
+        expected_fifths = key_request.expected_key_fifths
+        change = KeySignatureChange(
+            element_id=element_id_from_text(key_request.element_id),
+            expected=reading_of_model(key_request.expected),
+            expected_key_signature=(
+                None if expected_fifths is None else KeySignature(fifths=expected_fifths)
+            ),
+            key_signature=KeySignature(fifths=key_request.key_fifths),
+        )
+        note_correction_service.correct(
+            SubmittedCorrection(
+                job_id=JobId(job_id),
+                correction=change,
+                seen_score_version=ScoreVersion(key_request.score_version),
+            )
+        )
+
+    router.add_api_route(
+        path="/api/v1/jobs/{job_id}/note-key-signature",
+        endpoint=set_key_signature,
         methods=["POST"],
         status_code=HTTPStatus.NO_CONTENT,
         response_model=None,

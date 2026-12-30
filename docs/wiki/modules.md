@@ -33,7 +33,7 @@ Routes of the review: its state, the notes and the changes of them.
 | [chord_notes.py](../../backend/app/api/review/chord_notes.py) | Add a note to a chord. |
 | [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [bar_signs.py](../../backend/app/api/review/bar_signs.py) | Sets what holds for a whole bar: repeat signs and the time signature. |
+| [bar_signs.py](../../backend/app/api/review/bar_signs.py) | Sets what holds for a whole bar: repeat signs, time and key signature. |
 | [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations, dynamics, words, slurs and hairpins. |
 | [undone_notes.py](../../backend/app/api/review/undone_notes.py) | What an undo answers with: what was taken back, to redo it from. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
@@ -275,6 +275,8 @@ The user's own changes.
 |---|---|
 | [annotation_changes.py](../../backend/app/domain/review/corrections/user/annotation_changes.py) | The user's changes of what stands under or over a note: its syllable and its articulations. |
 | [correction_undo.py](../../backend/app/domain/review/corrections/user/correction_undo.py) | Takes back the user's own last correction of a note. |
+| [redo_information.py](../../backend/app/domain/review/corrections/user/redo_information.py) | What an undo took back, so that it can be made again. |
+| [key_change.py](../../backend/app/domain/review/corrections/user/key_change.py) | A new key signature and the notes that follow it. |
 | [put_back.py](../../backend/app/domain/review/corrections/user/put_back.py) | Puts one bar of one voice back to what it was before a change, as a correction of the user. |
 | [sign_undo.py](../../backend/app/domain/review/corrections/user/sign_undo.py) | Set back the signs beside the notes that the undone correction changed. |
 | [undo_basics.py](../../backend/app/domain/review/corrections/user/undo_basics.py) | What every part of an undo works with. |
@@ -479,6 +481,7 @@ The score itself: a score of parts, measures and events, built from the basics a
 | [element_provenance.py](../../backend/app/domain/score/model/element_provenance.py) | Find where an element of a score was read, by its element id. |
 | [events.py](../../backend/app/domain/score/model/events.py) | The events of a voice: notes, rests and chords. |
 | [measure.py](../../backend/app/domain/score/model/measure.py) | Measures and the voices inside them. |
+| [key_repitch.py](../../backend/app/domain/score/model/key_repitch.py) | The notes of a bar read in one key, as they are in another. |
 | [note_texts.py](../../backend/app/domain/score/model/note_texts.py) | What the notes and rests of a voice say, without how sure the reading was. |
 | [part_voice_types.py](../../backend/app/domain/score/model/part_voice_types.py) | Who sings the voice lines of a part, as far as it is known. |
 | [score.py](../../backend/app/domain/score/model/score.py) | The whole piece: a score made of parts, each made of measures. |

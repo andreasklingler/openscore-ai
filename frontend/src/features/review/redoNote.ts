@@ -9,6 +9,7 @@ import {
 } from '../../api/noteShapes.ts'
 import {
   setDynamic,
+  setKeySignature,
   setRepeatSigns,
   setSpanner,
   setTimeSignature,
@@ -53,6 +54,10 @@ export async function redoNote({
     const { restored_time_signature: expectedTimeSignature } = note
     const change = { ...target, expected: note.restored, expectedTimeSignature }
     return setTimeSignature({ ...change, timeSignature: note.undone_time_signature })
+  }
+  if (note.kind === 'key_signature') {
+    const { restored_key_fifths: expectedFifths, undone_key_fifths: fifths } = note
+    return setKeySignature({ ...target, expected: note.restored, expectedFifths, fifths })
   }
   if (note.kind === 'spanner') {
     const change = { ...target, expected: note.restored, spannerKind: note.spanner_kind }

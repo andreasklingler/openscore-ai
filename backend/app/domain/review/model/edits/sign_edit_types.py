@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from app.domain.score.basics.element_id import ElementId, require_valid_element_id
-from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.basics.signatures import KeySignature, TimeSignature
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import DirectionPlace, Dynamic
 from app.domain.score.marks.lyrics import Lyric
@@ -135,6 +135,28 @@ class SetTimeSignature:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SetKeySignature:
+    """Let a key hold from a bar to the next one written there, in every part.
+
+    Transposing parts get it transposed. The notes are changed by their own edits.
+
+    Attributes:
+        element_id: The note or rest at which the user set it.
+        measure_id: The bar of its part where it starts.
+        key_signature: The key as that part writes it.
+    """
+
+    element_id: ElementId
+    measure_id: ElementId
+    key_signature: KeySignature
+
+    def __post_init__(self) -> None:
+        """Check the element id formats."""
+        require_valid_element_id(self.element_id)
+        require_valid_element_id(self.measure_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SetSpanner:
     """Let a slur or hairpin start at a note or rest and end at another, or remove it.
 
@@ -157,5 +179,7 @@ class SetSpanner:
             require_valid_element_id(self.end_element_id)
 
 
-MarkBesideNotes = SetDynamic | SetWords | SetRepeatSigns | SetTimeSignature | SetSpanner
+MarkBesideNotes = (
+    SetDynamic | SetWords | SetRepeatSigns | SetTimeSignature | SetKeySignature | SetSpanner
+)
 """Edits of signs that say nothing about a note: they claim nothing from the AI."""

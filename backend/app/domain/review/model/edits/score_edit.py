@@ -26,6 +26,7 @@ from app.domain.review.model.edits.note_edit_types import (
 from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
+    SetKeySignature,
     SetLyrics,
     SetRepeatSigns,
     SetSpanner,
@@ -45,6 +46,7 @@ type ScoreEdit = (
     | SetRepeatSigns
     | SetSpanner
     | SetTimeSignature
+    | SetKeySignature
     | SetPrintedKeySignature
     | SetPrintedClef
     | AppendRest
@@ -84,6 +86,7 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
             | SetRepeatSigns()
             | SetSpanner()
             | SetTimeSignature()
+            | SetKeySignature()
             | KeepAsRead()
         ):
             return None

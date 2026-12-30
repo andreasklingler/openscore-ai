@@ -16,7 +16,7 @@ from app.domain.score.basics.provenance import (
     EventReading,
     ProvenanceOrigin,
 )
-from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.basics.signatures import KeySignature, TimeSignature
 from app.domain.score.instruments.staff_position import alteration_in_key
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import DirectionPlace, Dynamic
@@ -69,6 +69,7 @@ class NotePlace:
         words: The tempo or other words there.
         repeat_marks: The repeat signs and ending of its bar, in any part.
         time_signature: The time signature in force in its bar.
+        key_signature: The key in force in its bar, as its part writes it.
         spanners: The slurs and hairpins that start at it or its chord.
         articulations: The marks on it, of its whole chord; of a rest, at most a fermata.
     """
@@ -91,6 +92,7 @@ class NotePlace:
     words: str
     repeat_marks: RepeatMarks
     time_signature: TimeSignature | None
+    key_signature: KeySignature | None
     spanners: tuple[Spanner, ...]
     articulations: tuple[Articulation, ...]
 
@@ -164,6 +166,7 @@ def _place_of(*, element: Note | Rest, placed: _PlacedEvent, context: _PartConte
         words=words_at(measure=measure, place=direction_place),
         repeat_marks=context.bar_repeats[position.measure_index],
         time_signature=context.signatures[position.measure_index].time_signature,
+        key_signature=context.signatures[position.measure_index].key_signature,
         spanners=_spanners_from(event=placed.timed_event.event, part=context.part),
     )
 

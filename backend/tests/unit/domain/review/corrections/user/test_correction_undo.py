@@ -9,8 +9,8 @@ from app.domain.review.corrections.user.correction_undo import (
     NothingToUndoError,
     ScoresAroundCorrection,
     undo_correction,
-    undone_note,
 )
+from app.domain.review.corrections.user.redo_information import undone_note
 from app.domain.review.corrections.user.user_correction import (
     CorrectedByUser,
     NoteCorrection,

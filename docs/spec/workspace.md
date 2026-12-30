@@ -85,6 +85,7 @@ They work on a pinned note box and go before the review shortcuts, so there `A` 
 | Alt+Shift+`T`, or the field in the box | tempo or other words at the note; emptied, they go. MuseScore's Ctrl+`T` for staff text opens a browser tab, so the one field serves both |
 | ticks and a field in the box | repeat signs at the note's bar, and its ending (`1` or `2, 3`), in every part; no key, as MuseScore has none by default |
 | field in the box | time signature from the note's bar on (`3/4`), in every part, up to the next one written there; a better scan that drops that bar drops it; no key, as MuseScore sets it from a palette |
+| list in the box | key from the note's bar on, up to the next other key written there, in every part (transposing parts get it transposed); the notes follow the new key, unlike MuseScore, which keeps their sound; those bars are then locked against the AI |
 | Enter | it is right |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | undo, redo |
 | `I` | insert a note after this one (not in MuseScore) |

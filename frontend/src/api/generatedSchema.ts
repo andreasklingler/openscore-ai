@@ -361,6 +361,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-key-signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Key Signature
+         * @description Change the key from a note's bar in every part; the notes follow it.
+         */
+        post: operations["set_key_signature_api_v1_jobs__job_id__note_key_signature_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-places": {
         parameters: {
             query?: never;
@@ -1151,6 +1171,25 @@ export interface components {
          */
         JobState: "uploaded" | "preparing" | "surveying" | "awaiting_choice" | "transcribing" | "ready_for_review" | "retrying_page" | "failed";
         /**
+         * KeySignatureRequest
+         * @description Set the key from the bar a note or rest stands in, as its part writes it.
+         */
+        KeySignatureRequest: {
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            /** Expected Key Fifths */
+            expected_key_fifths: number | null;
+            /** Key Fifths */
+            key_fifths: number;
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
+        /**
          * LyricsLanguage
          * @description The language of the words written to the notes.
          * @enum {string}
@@ -1223,6 +1262,8 @@ export interface components {
             key_alterations: {
                 [key: string]: number;
             };
+            /** Key Fifths */
+            key_fifths: number | null;
             /** Next Element Ids */
             next_element_ids: string[];
             note_box: components["schemas"]["BoxResponse"];
@@ -1970,6 +2011,25 @@ export interface components {
             restored: components["schemas"]["ReadingModel"];
         };
         /**
+         * UndoneKeySignatureResponse
+         * @description A key that is as before, to redo the change from.
+         */
+        UndoneKeySignatureResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default key_signature
+             * @constant
+             */
+            kind: "key_signature";
+            restored: components["schemas"]["ReadingModel"];
+            /** Restored Key Fifths */
+            restored_key_fifths: number | null;
+            /** Undone Key Fifths */
+            undone_key_fifths: number;
+        };
+        /**
          * UndoneMarkResponse
          * @description A mistake of the sheet that is no longer marked.
          */
@@ -2688,7 +2748,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneRepeatSignsResponse"] | components["schemas"]["UndoneTimeSignatureResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneChordNoteResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndoneWordsResponse"] | components["schemas"]["UndoneRepeatSignsResponse"] | components["schemas"]["UndoneTimeSignatureResponse"] | components["schemas"]["UndoneKeySignatureResponse"] | components["schemas"]["UndoneSpannerResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2747,6 +2807,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NoteInsertionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_key_signature_api_v1_jobs__job_id__note_key_signature_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeySignatureRequest"];
             };
         };
         responses: {

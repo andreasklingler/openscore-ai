@@ -3,6 +3,7 @@ import type { NoteSteps } from './noteSteps.ts'
 import type { NoteCorrections } from './noteQueueTypes.ts'
 import { useArticulations } from './useArticulations.ts'
 import { useDynamics } from './useDynamics.ts'
+import { useKeySignature } from './useKeySignature.ts'
 import { useRepeatSigns } from './useRepeatSigns.ts'
 import { useSpanners } from './useSpanners.ts'
 import { useSyllables } from './useSyllables.ts'
@@ -35,6 +36,7 @@ export function useAnnotations({
   const words = useWords(input)
   const repeats = useRepeatSigns(input)
   const times = useTimeSignature(input)
+  const keys = useKeySignature(input)
 
   const changeSyllable: NoteCorrections['changeSyllable'] = (change) => {
     onChange()
@@ -64,6 +66,11 @@ export function useAnnotations({
     times.changeTimeSignature({ ...change, expected: readingOf(change.place) })
   }
 
+  const changeKeySignature: NoteCorrections['changeKeySignature'] = (change) => {
+    onChange()
+    keys.changeKeySignature({ ...change, expected: readingOf(change.place) })
+  }
+
   const changeSpanner: NoteCorrections['changeSpanner'] = (change) => {
     onChange()
     spanners.changeSpanner({ ...change, expected: readingOf(change.place) })
@@ -85,6 +92,8 @@ export function useAnnotations({
     changeRepeatSigns,
     timeSignatureOf: times.timeSignatureOf,
     changeTimeSignature,
+    keyFifthsOf: keys.keyFifthsOf,
+    changeKeySignature,
   }
 
   return {
@@ -97,6 +106,7 @@ export function useAnnotations({
       words.forgetAll()
       repeats.forgetAll()
       times.forgetAll()
+      keys.forgetAll()
     },
   }
 }

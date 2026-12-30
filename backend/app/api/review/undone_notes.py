@@ -19,6 +19,7 @@ from app.domain.review.model.records.undone_changes import (
     UndoneChordNote,
     UndoneDynamic,
     UndoneInsertion,
+    UndoneKeySignature,
     UndoneMark,
     UndonePutBack,
     UndoneRemoval,
@@ -136,6 +137,18 @@ class UndoneTimeSignatureResponse(BaseModel):
     restored_time_signature: TimeSignatureModel | None
 
 
+class UndoneKeySignatureResponse(BaseModel):
+    """A key that is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["key_signature"] = "key_signature"
+    element_id: str
+    restored: ReadingModel
+    undone_key_fifths: int
+    restored_key_fifths: int | None
+
+
 class UndoneWordsResponse(BaseModel):
     """Words that are as before, to redo the change from."""
 
@@ -195,6 +208,7 @@ UndoneNoteResponse = (
     | UndoneWordsResponse
     | UndoneRepeatSignsResponse
     | UndoneTimeSignatureResponse
+    | UndoneKeySignatureResponse
     | UndoneSpannerResponse
     | UndonePutBackResponse
 )
@@ -223,8 +237,8 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             | UndoneRepeatSigns()
         ):
             return _undone_annotation_response(undone)
-        case UndoneTimeSignature():
-            return _undone_time_signature_response(undone)
+        case UndoneTimeSignature() | UndoneKeySignature():
+            return _undone_signature_response(undone)
         case UndoneSpanner():
             return UndoneSpannerResponse(
                 element_id=undone.element_id,
@@ -243,11 +257,22 @@ def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
             assert_never(undone)
 
 
-def _undone_time_signature_response(undone: UndoneTimeSignature) -> UndoneTimeSignatureResponse:
+def _undone_signature_response(
+    undone: UndoneTimeSignature | UndoneKeySignature,
+) -> UndoneTimeSignatureResponse | UndoneKeySignatureResponse:
+    restored = reading_model(undone.restored)
+    if isinstance(undone, UndoneKeySignature):
+        old_key = undone.restored_key_signature
+        return UndoneKeySignatureResponse(
+            element_id=undone.element_id,
+            restored=restored,
+            undone_key_fifths=undone.undone_key_signature.fifths,
+            restored_key_fifths=None if old_key is None else old_key.fifths,
+        )
     old_time = undone.restored_time_signature
     return UndoneTimeSignatureResponse(
         element_id=undone.element_id,
-        restored=reading_model(undone.restored),
+        restored=restored,
         undone_time_signature=time_signature_model(undone.undone_time_signature),
         restored_time_signature=None if old_time is None else time_signature_model(old_time),
     )

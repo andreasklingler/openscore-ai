@@ -5,14 +5,15 @@ from typing import Literal
 from app.domain.review.model.edits.sign_edit_types import (
     SetArticulations,
     SetDynamic,
+    SetKeySignature,
     SetLyrics,
     SetRepeatSigns,
     SetSpanner,
     SetTimeSignature,
     SetWords,
 )
-from app.domain.score.basics.element_id import element_id_from_text
-from app.domain.score.basics.signatures import TimeSignature
+from app.domain.score.basics.element_id import ElementId, element_id_from_text
+from app.domain.score.basics.signatures import KeySignature, TimeSignature
 from app.domain.score.marks.articulation import Articulation
 from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.spanners import SpannerKind
@@ -89,6 +90,15 @@ class StoredSetTimeSignature(StoredModel):
     time_signature: StoredTimeSignature
 
 
+class StoredSetKeySignature(StoredModel):
+    """A stored `SetKeySignature`."""
+
+    kind: Literal["set_key_signature"] = "set_key_signature"
+    element_id: str
+    measure_id: str
+    fifths: int
+
+
 class StoredSetSpanner(StoredModel):
     """A stored `SetSpanner`."""
 
@@ -105,6 +115,7 @@ MarkEdit = (
     | SetWords
     | SetRepeatSigns
     | SetTimeSignature
+    | SetKeySignature
     | SetSpanner
 )
 StoredMarkEdit = (
@@ -114,6 +125,7 @@ StoredMarkEdit = (
     | StoredSetWords
     | StoredSetRepeatSigns
     | StoredSetTimeSignature
+    | StoredSetKeySignature
     | StoredSetSpanner
 )
 
@@ -141,14 +153,8 @@ def stored_mark_edit_from_mark_edit(
             measure_id=edit.measure_id,
             repeat_marks=stored_repeat_marks_from_repeat_marks(edit.repeat_marks),
         )
-    if isinstance(edit, SetTimeSignature):
-        return StoredSetTimeSignature(
-            element_id=edit.element_id,
-            measure_id=edit.measure_id,
-            time_signature=StoredTimeSignature(
-                beats=edit.time_signature.beats, beat_unit=edit.time_signature.beat_unit
-            ),
-        )
+    if isinstance(edit, SetTimeSignature | SetKeySignature):
+        return _stored_signature_edit(edit)
     if isinstance(edit, SetWords):
         return StoredSetWords(
             element_id=edit.element_id,
@@ -190,13 +196,8 @@ def mark_edit_from_stored_mark_edit(
             measure_id=element_id_from_text(stored_edit.measure_id),
             repeat_marks=repeat_marks_from_stored(stored_edit.repeat_marks),
         )
-    if isinstance(stored_edit, StoredSetTimeSignature):
-        stored_time = stored_edit.time_signature
-        return SetTimeSignature(
-            element_id=element_id,
-            measure_id=element_id_from_text(stored_edit.measure_id),
-            time_signature=TimeSignature(beats=stored_time.beats, beat_unit=stored_time.beat_unit),
-        )
+    if isinstance(stored_edit, StoredSetTimeSignature | StoredSetKeySignature):
+        return _signature_edit(stored_edit=stored_edit, element_id=element_id)
     if isinstance(stored_edit, StoredSetWords):
         return SetWords(
             element_id=element_id,
@@ -205,3 +206,39 @@ def mark_edit_from_stored_mark_edit(
             words=stored_edit.words,
         )
     return SetArticulations(element_id=element_id, articulations=stored_edit.articulations)
+
+
+def _stored_signature_edit(
+    edit: SetTimeSignature | SetKeySignature,
+) -> StoredSetTimeSignature | StoredSetKeySignature:
+    if isinstance(edit, SetKeySignature):
+        return StoredSetKeySignature(
+            element_id=edit.element_id,
+            measure_id=edit.measure_id,
+            fifths=edit.key_signature.fifths,
+        )
+    return StoredSetTimeSignature(
+        element_id=edit.element_id,
+        measure_id=edit.measure_id,
+        time_signature=StoredTimeSignature(
+            beats=edit.time_signature.beats, beat_unit=edit.time_signature.beat_unit
+        ),
+    )
+
+
+def _signature_edit(
+    *, stored_edit: StoredSetTimeSignature | StoredSetKeySignature, element_id: ElementId
+) -> SetTimeSignature | SetKeySignature:
+    measure_id = element_id_from_text(stored_edit.measure_id)
+    if isinstance(stored_edit, StoredSetKeySignature):
+        return SetKeySignature(
+            element_id=element_id,
+            measure_id=measure_id,
+            key_signature=KeySignature(fifths=stored_edit.fifths),
+        )
+    stored_time = stored_edit.time_signature
+    return SetTimeSignature(
+        element_id=element_id,
+        measure_id=measure_id,
+        time_signature=TimeSignature(beats=stored_time.beats, beat_unit=stored_time.beat_unit),
+    )

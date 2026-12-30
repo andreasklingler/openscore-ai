@@ -14,9 +14,9 @@ from app.domain.review.corrections.user.correction_undo import (
     ScoresAroundCorrection,
     last_correction,
     undo_correction,
-    undone_change,
 )
 from app.domain.review.corrections.user.put_back import SubmittedPutBack, put_back_bar
+from app.domain.review.corrections.user.redo_information import undone_change
 from app.domain.review.corrections.user.user_correction import (
     CorrectedByUser,
     StoredReview,

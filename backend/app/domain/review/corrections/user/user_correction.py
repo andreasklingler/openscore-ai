@@ -20,6 +20,7 @@ from app.domain.review.corrections.user.annotation_changes import (
     annotation_edit,
     changed_note_error,
 )
+from app.domain.review.corrections.user.key_change import KeySignatureChange, key_change_edits
 from app.domain.review.handling.apply_fix import apply_score_edit
 from app.domain.review.handling.note_edits import (
     can_take_chord_note,
@@ -112,6 +113,7 @@ UserNoteChange = (
     | ChordNoteAddition
     | SheetMistake
     | AnnotationChange
+    | KeySignatureChange
 )
 
 
@@ -277,6 +279,8 @@ def _user_edits(
             )
         case NoteRemoval():
             return removal_edits(score=shown_score, element_id=correction.element_id)
+        case KeySignatureChange():
+            return key_change_edits(shown_score=shown_score, change=correction)
         case _:
             return (_user_edit(review=review, shown_score=shown_score, correction=correction),)
 

@@ -24,24 +24,19 @@ from app.domain.review.rule_checks.structure.page_break_signatures import (
     page_breaks_of_part,
 )
 from app.domain.score.basics.element_id import ElementId
-from app.domain.score.basics.pitch import Pitch, Step
-from app.domain.score.basics.provenance import NoteReading
+from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.score_position import MEASURE_START, ScorePosition
 from app.domain.score.basics.signatures import KeySignature
 from app.domain.score.model.events import (
-    Chord,
     Event,
-    Note,
-    Rest,
     notes_and_rests_of_event,
     notes_of_event,
 )
+from app.domain.score.model.key_repitch import KeyRepitch, measure_in_key
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
 
 PAGE_KEY_SLIP_CHECK_NAME = "page_key_slip"
-
-_STEPS_IN_ORDER_OF_SHARPS = (Step.F, Step.C, Step.G, Step.D, Step.A, Step.E, Step.B)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -66,15 +61,11 @@ class _KeyChange:
     """How the notes of a slip are corrected.
 
     Attributes:
-        wrong_alterations: The alteration each step has in the key that was read.
-        right_alterations: The alteration each step has in the key in force.
-        confirmed_ids: The notes to leave alone.
+        key_repitch: From the key that was read to the key in force.
         end_index: The first measure the slip no longer reaches, or None for the score's end.
     """
 
-    wrong_alterations: dict[Step, int]
-    right_alterations: dict[Step, int]
-    confirmed_ids: frozenset[ElementId]
+    key_repitch: KeyRepitch
     end_index: int | None
 
 
@@ -113,9 +104,11 @@ def correct_page_key_slips(
 
 def _score_without_slip(*, score: Score, slip: _Slip, confirmed_ids: frozenset[ElementId]) -> Score:
     key_change = _KeyChange(
-        wrong_alterations=_alterations(slip.wrong_key),
-        right_alterations=_alterations(slip.right_key),
-        confirmed_ids=confirmed_ids,
+        key_repitch=KeyRepitch(
+            old_fifths=slip.wrong_key.fifths,
+            new_fifths=slip.right_key.fifths,
+            kept_ids=confirmed_ids,
+        ),
         end_index=_end_of_slip(score=score, slip=slip),
     )
     parts = tuple(
@@ -236,15 +229,6 @@ def _page_starts(*, score: Score, page_number: int) -> list[_PageStart]:
     ]
 
 
-def _alterations(key: KeySignature) -> dict[Step, int]:
-    """The alteration each step has in a key."""
-    alterations = dict.fromkeys(Step, 0)
-    steps = _STEPS_IN_ORDER_OF_SHARPS if key.fifths > 0 else _STEPS_IN_ORDER_OF_SHARPS[::-1]
-    for step in steps[: abs(key.fifths)]:
-        alterations[step] = 1 if key.fifths > 0 else -1
-    return alterations
-
-
 def _end_of_slip(*, score: Score, slip: _Slip) -> int | None:
     """The first measure after the slip that may be in another key for real.
 
@@ -287,60 +271,13 @@ def _corrected_part(*, part: Part, slip: _Slip, key_change: _KeyChange) -> Part:
         prints_another_key = printed_key is not None and printed_key != slip.wrong_key
         if index > first_index and prints_another_key:
             break
-        measures[index] = _corrected_measure(measure=measure, key_change=key_change)
+        measures[index] = _corrected_measure(measure=measure, key_repitch=key_change.key_repitch)
     return replace(part, measures=tuple(measures))
 
 
-def _corrected_measure(*, measure: Measure, key_change: _KeyChange) -> Measure:
-    voices = tuple(_corrected_voice(voice=voice, key_change=key_change) for voice in measure.voices)
-    return replace(measure, voices=voices, printed_key_signature=None)
-
-
-def _corrected_voice(*, voice: Voice, key_change: _KeyChange) -> Voice:
-    events = tuple(_corrected_event(event=event, key_change=key_change) for event in voice.events)
-    return replace(voice, events=events)
-
-
-def _corrected_event(*, event: Event, key_change: _KeyChange) -> Event:
-    match event:
-        case Note():
-            return _corrected_note(note=event, key_change=key_change)
-        case Chord():
-            notes = tuple(_corrected_note(note=note, key_change=key_change) for note in event.notes)
-            return Chord(notes=notes)
-        case Rest():
-            return event
-
-
-def _corrected_note(*, note: Note, key_change: _KeyChange) -> Note:
-    """The note in the right key, and so the other readings the AI offered for it."""
-    if note.element_id in key_change.confirmed_ids:
-        return note
-    alternatives = tuple(
-        replace(
-            alternative,
-            reading=replace(
-                alternative.reading,
-                pitch=_corrected_pitch(pitch=alternative.reading.pitch, key_change=key_change),
-            ),
-        )
-        if isinstance(alternative.reading, NoteReading)
-        else alternative
-        for alternative in note.provenance.alternative_readings
-    )
-    return replace(
-        note,
-        pitch=_corrected_pitch(pitch=note.pitch, key_change=key_change),
-        provenance=replace(note.provenance, alternative_readings=alternatives),
-    )
-
-
-def _corrected_pitch(*, pitch: Pitch, key_change: _KeyChange) -> Pitch:
-    """A pitch altered as the wrong key has it gets the alteration of the right key."""
-    is_from_wrong_key = pitch.alteration == key_change.wrong_alterations[pitch.step]
-    if is_from_wrong_key:
-        return replace(pitch, alteration=key_change.right_alterations[pitch.step])
-    return pitch
+def _corrected_measure(*, measure: Measure, key_repitch: KeyRepitch) -> Measure:
+    in_right_key = measure_in_key(measure=measure, key_repitch=key_repitch)
+    return replace(in_right_key, printed_key_signature=None)
 
 
 def _count_changed_notes(*, before: Score, after: Score) -> int:

@@ -97,6 +97,8 @@ class NotePlaceResponse(BaseModel):
     """The repeat signs and ending of its bar, in any part."""
     time_signature: TimeSignatureModel | None
     """The time signature in force in its bar."""
+    key_fifths: int | None
+    """The sharps (positive) or flats of the key in force, as the part writes it."""
     spanners: list[SpannerResponse]
     """The slurs and hairpins that start at it or its chord."""
     articulations: list[Articulation]
@@ -131,6 +133,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         words=place.words,
         repeat_marks=repeat_marks_model(place.repeat_marks),
         time_signature=_time_signature_or_none(place),
+        key_fifths=None if place.key_signature is None else place.key_signature.fifths,
         spanners=[
             SpannerResponse(kind=spanner.kind, end_element_id=spanner.end_element_id)
             for spanner in place.spanners
