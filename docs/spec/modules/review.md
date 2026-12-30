@@ -268,7 +268,7 @@ There is no "Finish review" (removed with the [workspace redesign](../workspace.
   Until the user decides on it, the notes and rests of the corrected voice are
   orange in the drawn score (the selected issue stays magenta) and in the PDF.
   (Since the [workspace redesign](../workspace.md#colours) the orange is only drawn while
-  "Show automatic changes" is ticked.) The review state lists them in `corrected_element_ids`; measure ids are of no
+  "Show automatic changes" is ticked, which it is at first.) The review state lists them in `corrected_element_ids`; measure ids are of no
   use here, because Verovio draws one measure across all parts.
 - The score can be downloaded at any time. A failed page is named beside the download links as
   missing.
