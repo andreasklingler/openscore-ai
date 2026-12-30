@@ -177,5 +177,5 @@ One PDF per voice, for every singer or player, downloaded together in a ZIP
   tempo words above the top part. Words that are not tempo words stay with their own part.
 - Rest bars in a row are printed as one bar with their number. A bar with a sign of its own (ending,
   Fine, To Coda, D.C., D.S.) is never hidden in such a run.
-- A page ends early where the next system starts at a rest, if that needs no extra page.
+- A page ends early where the players rest just before or after the turn, if that needs no extra page.
 - Title, composer, voice name, bar numbers, words and dynamics are printed, all in black.
