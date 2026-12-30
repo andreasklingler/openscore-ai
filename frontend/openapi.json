@@ -412,6 +412,89 @@
         "title": "DurationModel",
         "type": "object"
       },
+      "Dynamic": {
+        "description": "A dynamic mark, from very soft to very loud, and the sudden accents.",
+        "enum": [
+          "ppp",
+          "pp",
+          "p",
+          "mp",
+          "mf",
+          "f",
+          "ff",
+          "fff",
+          "sf",
+          "sfz",
+          "fp"
+        ],
+        "title": "Dynamic",
+        "type": "string"
+      },
+      "DynamicRequest": {
+        "additionalProperties": false,
+        "description": "Set the dynamic where a note or rest stands.",
+        "properties": {
+          "dynamic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dynamic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "element_id": {
+            "maxLength": 100,
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "title": "Element Id",
+            "type": "string"
+          },
+          "expected": {
+            "discriminator": {
+              "mapping": {
+                "note": "#/components/schemas/NoteReadingModel-Input",
+                "rest": "#/components/schemas/RestReadingModel-Input"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NoteReadingModel-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RestReadingModel-Input"
+              }
+            ],
+            "title": "Expected"
+          },
+          "expected_dynamic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dynamic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score_version": {
+            "description": "The score version the user was looking at.",
+            "minimum": 1.0,
+            "title": "Score Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_id",
+          "score_version",
+          "expected",
+          "expected_dynamic",
+          "dynamic"
+        ],
+        "title": "DynamicRequest",
+        "type": "object"
+      },
       "ExportFormat": {
         "description": "A file format a job can be downloaded in.",
         "enum": [
@@ -886,6 +969,16 @@
           "bar_box": {
             "$ref": "#/components/schemas/BoxResponse"
           },
+          "dynamic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dynamic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "element_id": {
             "title": "Element Id",
             "type": "string"
@@ -964,6 +1057,7 @@
           "next_element_ids",
           "syllable",
           "further_syllables",
+          "dynamic",
           "articulations"
         ],
         "title": "NotePlaceResponse",
@@ -2573,6 +2667,52 @@
         "title": "UndoneArticulationsResponse",
         "type": "object"
       },
+      "UndoneDynamicResponse": {
+        "description": "A dynamic that is as before, to redo the change from.",
+        "properties": {
+          "element_id": {
+            "title": "Element Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "dynamic",
+            "default": "dynamic",
+            "title": "Kind",
+            "type": "string"
+          },
+          "restored": {
+            "$ref": "#/components/schemas/ReadingModel"
+          },
+          "restored_dynamic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dynamic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undone_dynamic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dynamic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "element_id",
+          "restored",
+          "undone_dynamic",
+          "restored_dynamic"
+        ],
+        "title": "UndoneDynamicResponse",
+        "type": "object"
+      },
       "UndoneInsertionResponse": {
         "description": "An added note that is gone again; `element_id` is the note it followed.",
         "properties": {
@@ -3486,6 +3626,9 @@
                       "$ref": "#/components/schemas/UndoneArticulationsResponse"
                     },
                     {
+                      "$ref": "#/components/schemas/UndoneDynamicResponse"
+                    },
+                    {
                       "$ref": "#/components/schemas/UndonePutBackResponse"
                     }
                   ],
@@ -3507,6 +3650,53 @@
           }
         },
         "summary": "Undo Correction",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/note-dynamics": {
+      "post": {
+        "description": "Change the dynamic at a note or rest, as the next score version.",
+        "operationId": "set_dynamic_api_v1_jobs__job_id__note_dynamics_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DynamicRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Dynamic",
         "tags": [
           "review"
         ]

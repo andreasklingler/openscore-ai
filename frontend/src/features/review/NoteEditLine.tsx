@@ -1,5 +1,6 @@
 import type { NotePlace } from '../../api/review.ts'
 import { ArticulationButtons } from './ArticulationButtons.tsx'
+import { DynamicSelect } from './DynamicSelect.tsx'
 import styles from './NoteBox.module.css'
 import { describeReading } from '../../lib/readingText.ts'
 import { VerseFields } from './VerseFields.tsx'
@@ -64,6 +65,12 @@ export function NoteEditLine({ place, isPinned, corrections, isSheetMistake }: N
           chosen={corrections.articulationsOf(place)}
           readingKind={readingOf(place).kind}
           onToggle={(articulation) => corrections.toggleArticulation({ place, articulation })}
+        />
+      )}
+      {isPinned && (
+        <DynamicSelect
+          chosen={corrections.dynamicOf(place)}
+          onChange={(dynamic) => corrections.changeDynamic({ place, dynamic })}
         />
       )}
       {isPinned && (

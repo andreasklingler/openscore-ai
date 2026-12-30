@@ -19,6 +19,7 @@ from app.domain.score.basics.element_id import (
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.basics.signatures import FIRST_STAFF_NUMBER, Clef, KeySignature
 from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import Lyric
 from app.domain.score.model.measure import FIRST_VOICE_NUMBER, Voice
 from app.domain.shared.validation import require_at_least
@@ -89,6 +90,23 @@ class SetArticulations:
 
     element_id: ElementId
     articulations: tuple[Articulation, ...]
+
+    def __post_init__(self) -> None:
+        """Check the element id format."""
+        require_valid_element_id(self.element_id)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetDynamic:
+    """Put a dynamic where a note or rest stands, in place of one there; none removes it.
+
+    Attributes:
+        element_id: The note or rest whose time and staff the dynamic has.
+        dynamic: The mark.
+    """
+
+    element_id: ElementId
+    dynamic: Dynamic | None
 
     def __post_init__(self) -> None:
         """Check the element id format."""
@@ -267,6 +285,7 @@ type ScoreEdit = (
     | RemoveTie
     | SetLyrics
     | SetArticulations
+    | SetDynamic
     | SetPrintedKeySignature
     | SetPrintedClef
     | AppendRest
@@ -279,7 +298,7 @@ type ScoreEdit = (
 
 
 def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
-    """The voice whose notes and rests the edit changes; None for signs printed in the bar."""
+    """The voice whose notes and rests the edit changes; None for signs of the bar."""
     match edit:
         case AppendRest() | InsertEvent() | RestoreReadEvents():
             return voice_id_of_bar(measure_id=edit.element_id, voice_number=edit.voice_number)
@@ -288,7 +307,7 @@ def voice_id_of_edit(edit: ScoreEdit) -> VoiceId | None:
             return voice_id_of_bar(measure_id=edit.element_id, voice_number=number)
         case ReplaceEvent() | SetLyrics() | SetArticulations() | RemoveTie() | RemoveEvent():
             return voice_id_of_element(edit.element_id)
-        case SetPrintedKeySignature() | SetPrintedClef() | KeepAsRead():
+        case SetPrintedKeySignature() | SetPrintedClef() | SetDynamic() | KeepAsRead():
             return None
         case _:
             assert_never(edit)

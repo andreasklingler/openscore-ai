@@ -5,10 +5,11 @@ from http import HTTPStatus
 from itertools import chain
 
 from app.domain.jobs.score_versions import ScoreVersionConflictError
-from app.domain.review.model.edits import SetArticulations, SetLyrics
+from app.domain.review.model.edits import SetArticulations, SetDynamic, SetLyrics
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.provenance import EventReading
 from app.domain.score.marks.articulation import Articulation, can_stand_on_a_rest
+from app.domain.score.marks.directions import Dynamic
 from app.domain.score.marks.lyrics import lyrics_with_written_syllable, written_syllable
 from app.domain.score.model.events import (
     Event,
@@ -18,6 +19,7 @@ from app.domain.score.model.events import (
     notes_and_rests_of_event,
 )
 from app.domain.score.model.score import Score
+from app.domain.score.views.direction_places import direction_place_of, dynamic_at
 from app.domain.shared.errors import ErrorCode, OpenScoreError
 from app.domain.shared.validation import InvalidDomainValueError
 
@@ -44,7 +46,17 @@ class ArticulationChange:
     articulations: tuple[Articulation, ...]
 
 
-AnnotationChange = SyllableChange | ArticulationChange
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DynamicChange:
+    """The dynamic where a note or rest stands."""
+
+    element_id: ElementId
+    expected: EventReading
+    expected_dynamic: Dynamic | None
+    dynamic: Dynamic | None
+
+
+AnnotationChange = SyllableChange | ArticulationChange | DynamicChange
 
 
 class ImpossibleCorrectionError(OpenScoreError):
@@ -62,19 +74,30 @@ def changed_note_error() -> ScoreVersionConflictError:
 
 def annotation_edit(
     *, shown_score: Score, change: AnnotationChange
-) -> SetLyrics | SetArticulations:
-    """The edit for a change of a syllable or articulation, if it is still as the user saw it.
+) -> SetLyrics | SetArticulations | SetDynamic:
+    """The edit for a change of a syllable, articulation or dynamic, if it is still as seen.
 
     Raises:
         ScoreVersionConflictError: If it changed in the meantime.
         ImpossibleCorrectionError: If the note or rest cannot carry what was asked for.
     """
+    if isinstance(change, DynamicChange):
+        return _dynamic_edit(shown_score=shown_score, change=change)
     event = _event_of(score=shown_score, element_id=change.element_id)
     if isinstance(change, ArticulationChange):
         return _articulation_edit(event=event, change=change)
     elements = notes_and_rests_of_event(event)
     element = next(each for each in elements if each.element_id == change.element_id)
     return _syllable_edit(element=element, change=change)
+
+
+def _dynamic_edit(*, shown_score: Score, change: DynamicChange) -> SetDynamic:
+    found = direction_place_of(score=shown_score, element_id=change.element_id)
+    if found is None:
+        raise changed_note_error()
+    if dynamic_at(measure=found.measure, place=found.place) != change.expected_dynamic:
+        raise changed_note_error()
+    return SetDynamic(element_id=change.element_id, dynamic=change.dynamic)
 
 
 def _event_of(*, score: Score, element_id: ElementId) -> Event:

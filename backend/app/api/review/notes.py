@@ -27,6 +27,7 @@ from app.domain.score.basics.element_id import element_id_from_text
 from app.domain.score.basics.pitch import ALLOWED_ALTERATIONS, ALLOWED_OCTAVES, Pitch, Step
 from app.domain.score.basics.provenance import EventReading, NoteReading, RestReading
 from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import Dynamic
 from app.domain.score.views.note_places import NotePlace, places_of_notes
 from app.services.review.note_corrections import NoteCorrectionService
 from app.services.review.review_service import ReviewService, ScoreVersionKey
@@ -158,6 +159,8 @@ class NotePlaceResponse(BaseModel):
     """The first verse with its hyphens; empty if none."""
     further_syllables: list[str]
     """The verses from the second on."""
+    dynamic: Dynamic | None
+    """The dynamic at its time and staff."""
     articulations: list[Articulation]
 
 
@@ -212,6 +215,7 @@ def _place_response(place: NotePlace) -> NotePlaceResponse:
         next_element_ids=list(place.next_element_ids),
         syllable=place.syllable,
         further_syllables=list(place.further_syllables),
+        dynamic=place.dynamic,
         articulations=list(place.articulations),
         staff_bar_id=place.staff_bar_id,
         onset=float(place.onset),

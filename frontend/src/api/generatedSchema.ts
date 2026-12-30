@@ -299,6 +299,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/note-dynamics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Dynamic
+         * @description Change the dynamic at a note or rest, as the next score version.
+         */
+        post: operations["set_dynamic_api_v1_jobs__job_id__note_dynamics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/note-insertions": {
         parameters: {
             query?: never;
@@ -860,6 +880,29 @@ export interface components {
             tuplet: components["schemas"]["TupletModel"] | null;
         };
         /**
+         * Dynamic
+         * @description A dynamic mark, from very soft to very loud, and the sudden accents.
+         * @enum {string}
+         */
+        Dynamic: "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" | "sf" | "sfz" | "fp";
+        /**
+         * DynamicRequest
+         * @description Set the dynamic where a note or rest stands.
+         */
+        DynamicRequest: {
+            dynamic: components["schemas"]["Dynamic"] | null;
+            /** Element Id */
+            element_id: string;
+            /** Expected */
+            expected: components["schemas"]["NoteReadingModel-Input"] | components["schemas"]["RestReadingModel-Input"];
+            expected_dynamic: components["schemas"]["Dynamic"] | null;
+            /**
+             * Score Version
+             * @description The score version the user was looking at.
+             */
+            score_version: number;
+        };
+        /**
          * ExportFormat
          * @description A file format a job can be downloaded in.
          * @enum {string}
@@ -1036,6 +1079,7 @@ export interface components {
             /** Articulations */
             articulations: components["schemas"]["Articulation"][];
             bar_box: components["schemas"]["BoxResponse"];
+            dynamic: components["schemas"]["Dynamic"] | null;
             /** Element Id */
             element_id: string;
             /** Further Syllables */
@@ -1651,6 +1695,23 @@ export interface components {
             undone_articulations: components["schemas"]["Articulation"][];
         };
         /**
+         * UndoneDynamicResponse
+         * @description A dynamic that is as before, to redo the change from.
+         */
+        UndoneDynamicResponse: {
+            /** Element Id */
+            element_id: string;
+            /**
+             * Kind
+             * @default dynamic
+             * @constant
+             */
+            kind: "dynamic";
+            restored: components["schemas"]["ReadingModel"];
+            restored_dynamic: components["schemas"]["Dynamic"] | null;
+            undone_dynamic: components["schemas"]["Dynamic"] | null;
+        };
+        /**
          * UndoneInsertionResponse
          * @description An added note that is gone again; `element_id` is the note it followed.
          */
@@ -2260,8 +2321,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndonePutBackResponse"];
+                    "application/json": components["schemas"]["UndoneReplacementResponse"] | components["schemas"]["UndoneRemovalResponse"] | components["schemas"]["UndoneInsertionResponse"] | components["schemas"]["UndoneMarkResponse"] | components["schemas"]["UndoneSyllableResponse"] | components["schemas"]["UndoneArticulationsResponse"] | components["schemas"]["UndoneDynamicResponse"] | components["schemas"]["UndonePutBackResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_dynamic_api_v1_jobs__job_id__note_dynamics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DynamicRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

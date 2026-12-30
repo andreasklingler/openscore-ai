@@ -152,3 +152,34 @@ export async function putBarBack({
     throw apiRequestErrorFromResponseBody(error)
   }
 }
+
+export type Dynamic = NonNullable<NotePlace['dynamic']>
+
+export type DynamicChange = NoteRemoval & {
+  expectedDynamic: Dynamic | null
+  dynamic: Dynamic | null
+}
+
+/** Set the dynamic where a note or rest stands; null removes it. */
+export async function setDynamic({
+  jobId,
+  elementId,
+  scoreVersion,
+  expected,
+  expectedDynamic,
+  dynamic,
+}: DynamicChange): Promise<void> {
+  const { error } = await apiClient.POST('/api/v1/jobs/{job_id}/note-dynamics', {
+    params: { path: { job_id: jobId } },
+    body: {
+      element_id: elementId,
+      score_version: scoreVersion,
+      expected,
+      expected_dynamic: expectedDynamic,
+      dynamic,
+    },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+}

@@ -308,3 +308,47 @@ def test_a_syllable_of_the_second_verse_is_saved_shown_and_undone(
 
     assert (places[0]["syllable"], places[0]["further_syllables"]) == ("", ["lux"])
     assert (undone["verse_number"], undone["undone_syllable"]) == (2, "lux")
+
+
+def test_a_dynamic_is_saved_shown_and_undone(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_dynamic": None,
+        "dynamic": "mf",
+    }
+    places_path = f"/api/v1/jobs/{job.id}/note-places"
+
+    changed = client.post(f"/api/v1/jobs/{job.id}/note-dynamics", json=change)
+    shown = client.get(f"{places_path}?version=2").json()["notes"][0]["dynamic"]
+    undone = client.post(
+        f"/api/v1/jobs/{job.id}/note-corrections/undo", json={"score_version": 2}
+    ).json()
+    restored = client.get(f"{places_path}?version=3").json()["notes"][0]["dynamic"]
+
+    assert changed.status_code == HTTPStatus.NO_CONTENT
+    assert (shown, restored) == ("mf", None)
+    assert (undone["undone_dynamic"], undone["restored_dynamic"]) == ("mf", None)
+
+
+def test_a_dynamic_that_changed_meanwhile_is_not_overwritten(
+    app_settings: AppSettings, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    client = TestClient(create_app(settings=app_settings))
+    change = {
+        "element_id": NOTE_ID,
+        "score_version": 1,
+        "expected": _reading("C"),
+        "expected_dynamic": "p",
+        "dynamic": "f",
+    }
+
+    refused = client.post(f"/api/v1/jobs/{job.id}/note-dynamics", json=change)
+
+    assert refused.status_code == HTTPStatus.CONFLICT

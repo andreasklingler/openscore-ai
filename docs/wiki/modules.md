@@ -31,7 +31,8 @@ Routes of the review: its state, the notes and the changes of them.
 |---|---|
 | [history.py](../../backend/app/api/review/history.py) | The route of the score's history: who changed which bar. |
 | [notes.py](../../backend/app/api/review/notes.py) | Routes for single notes: where each is on the pages, and the user's correction of one. |
-| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables and articulations. |
+| [note_marks.py](../../backend/app/api/review/note_marks.py) | Takes back the user's last change, marks mistakes of the sheet and sets syllables, articulations and dynamics. |
+| [undone_notes.py](../../backend/app/api/review/undone_notes.py) | What an undo answers with: what was taken back, to redo it from. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
 | [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |
 
@@ -436,6 +437,7 @@ Views derived from a score: computed on demand, never stored, so they cannot dis
 | Module | What it does |
 |---|---|
 | [clef_in_force.py](../../backend/app/domain/score/views/clef_in_force.py) | The clef at a time within a measure, after the clef changes inside it. |
+| [direction_places.py](../../backend/app/domain/score/views/direction_places.py) | Where a direction of a note stands: at the note's time, on its staff. |
 | [effective_signatures.py](../../backend/app/domain/score/views/effective_signatures.py) | The time signature, key signature and clefs in force at each measure of a part. |
 | [note_places.py](../../backend/app/domain/score/views/note_places.py) | Where each note and rest of a score is on the pages of the uploaded sheet. |
 | [playback_order.py](../../backend/app/domain/score/views/playback_order.py) | The order in which the measures are played, with repeats, endings and jumps taken. |

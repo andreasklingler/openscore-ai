@@ -1,0 +1,183 @@
+"""What an undo answers with: what was taken back, to redo it from."""
+
+from typing import Literal, assert_never
+
+from pydantic import BaseModel, ConfigDict
+
+from app.api.review.notes import ReadingModel, reading_model
+from app.domain.review.corrections.correction_undo import (
+    UndoneArticulations,
+    UndoneChange,
+    UndoneDynamic,
+    UndoneInsertion,
+    UndoneMark,
+    UndonePutBack,
+    UndoneRemoval,
+    UndoneReplacement,
+    UndoneSyllable,
+)
+from app.domain.score.marks.articulation import Articulation
+from app.domain.score.marks.directions import Dynamic
+
+
+class UndoneReplacementResponse(BaseModel):
+    """A changed note that is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["replaced"] = "replaced"
+    element_id: str
+    undone: ReadingModel
+    restored: ReadingModel
+
+
+class UndoneRemovalResponse(BaseModel):
+    """A removed note that is back."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["removed"] = "removed"
+    element_id: str
+    restored: ReadingModel
+
+
+class UndoneInsertionResponse(BaseModel):
+    """An added note that is gone again; `element_id` is the note it followed."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["inserted"] = "inserted"
+    element_id: str
+    restored: ReadingModel
+    content: ReadingModel
+
+
+class UndoneMarkResponse(BaseModel):
+    """A mistake of the sheet that is no longer marked."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["marked"] = "marked"
+    element_id: str
+    restored: ReadingModel
+
+
+class UndoneSyllableResponse(BaseModel):
+    """A syllable that is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["syllable"] = "syllable"
+    element_id: str
+    restored: ReadingModel
+    verse_number: int
+    undone_syllable: str
+    restored_syllable: str
+
+
+class UndoneArticulationsResponse(BaseModel):
+    """Articulations that are as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["articulations"] = "articulations"
+    element_id: str
+    restored: ReadingModel
+    undone_articulations: list[Articulation]
+    restored_articulations: list[Articulation]
+
+
+class UndoneDynamicResponse(BaseModel):
+    """A dynamic that is as before, to redo the change from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["dynamic"] = "dynamic"
+    element_id: str
+    restored: ReadingModel
+    undone_dynamic: Dynamic | None
+    restored_dynamic: Dynamic | None
+
+
+class UndonePutBackResponse(BaseModel):
+    """A put back bar that is as before; there is nothing to redo it from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["put_back"] = "put_back"
+    element_id: str
+    """The measure."""
+
+
+UndoneNoteResponse = (
+    UndoneReplacementResponse
+    | UndoneRemovalResponse
+    | UndoneInsertionResponse
+    | UndoneMarkResponse
+    | UndoneSyllableResponse
+    | UndoneArticulationsResponse
+    | UndoneDynamicResponse
+    | UndonePutBackResponse
+)
+
+
+def undone_response(undone: UndoneChange) -> UndoneNoteResponse:
+    """The domain's undone change as the API writes it."""
+    match undone:
+        case UndoneReplacement():
+            return UndoneReplacementResponse(
+                element_id=undone.element_id,
+                undone=reading_model(undone.undone),
+                restored=reading_model(undone.restored),
+            )
+        case UndoneRemoval():
+            return UndoneRemovalResponse(
+                element_id=undone.element_id, restored=reading_model(undone.restored)
+            )
+        case UndonePutBack():
+            return UndonePutBackResponse(element_id=undone.element_id)
+        case UndoneSyllable() | UndoneArticulations() | UndoneDynamic():
+            return _undone_annotation_response(undone)
+        case UndoneMark():
+            return UndoneMarkResponse(
+                element_id=undone.element_id, restored=reading_model(undone.restored)
+            )
+        case UndoneInsertion():
+            return UndoneInsertionResponse(
+                element_id=undone.element_id,
+                restored=reading_model(undone.restored),
+                content=reading_model(undone.content),
+            )
+        case _:
+            assert_never(undone)
+
+
+def _undone_annotation_response(
+    undone: UndoneSyllable | UndoneArticulations | UndoneDynamic,
+) -> UndoneSyllableResponse | UndoneArticulationsResponse | UndoneDynamicResponse:
+    restored = reading_model(undone.restored)
+    match undone:
+        case UndoneSyllable():
+            return UndoneSyllableResponse(
+                element_id=undone.element_id,
+                restored=restored,
+                verse_number=undone.verse_number,
+                undone_syllable=undone.undone_syllable,
+                restored_syllable=undone.restored_syllable,
+            )
+        case UndoneArticulations():
+            return UndoneArticulationsResponse(
+                element_id=undone.element_id,
+                restored=restored,
+                undone_articulations=list(undone.undone_articulations),
+                restored_articulations=list(undone.restored_articulations),
+            )
+        case UndoneDynamic():
+            return UndoneDynamicResponse(
+                element_id=undone.element_id,
+                restored=restored,
+                undone_dynamic=undone.undone_dynamic,
+                restored_dynamic=undone.restored_dynamic,
+            )
+        case _:
+            assert_never(undone)
