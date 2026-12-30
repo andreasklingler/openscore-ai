@@ -5,6 +5,7 @@ import pytest
 from app.domain.review.model.edits import (
     AppendRest,
     InsertEvent,
+    RemoveChordNote,
     RemoveEvent,
     RemoveTie,
     ReplaceEvent,
@@ -116,6 +117,7 @@ def test_duration_fix_edits_survive_the_way_through_json() -> None:
             duration=QUARTER,
         ),
         RemoveEvent(element_id=NOTE_ID),
+        RemoveChordNote(element_id=NOTE_ID),
     )
     json_text = stored_accepted_edits_from_edits(edits_of_duration_fixes).model_dump_json()
 

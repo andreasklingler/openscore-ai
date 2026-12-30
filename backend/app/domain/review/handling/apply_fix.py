@@ -105,7 +105,6 @@ def apply_score_edit(*, score: Score, edit: ScoreEdit) -> Score:
             _find_note_or_rest(score=score, element_id=edit.element_id)
             return score_without_event(score=score, element_id=edit.element_id)
         case RemoveChordNote():
-            _find_note_or_rest(score=score, element_id=edit.element_id)
             return score_without_chord_note(score=score, element_id=edit.element_id)
         case InsertEvent():
             old_measure = _find_measure(score=score, element_id=edit.element_id)

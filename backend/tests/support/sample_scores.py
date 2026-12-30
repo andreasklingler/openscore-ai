@@ -16,6 +16,7 @@ from app.domain.score.basics.provenance import (
 )
 from app.domain.score.basics.signatures import Clef, KeySignature, StaffClef, TimeSignature
 from app.domain.score.instruments.voice_type import VoiceType
+from app.domain.score.marks.spanners import Spanner, SpannerKind
 from app.domain.score.model.events import Chord, Note, Rest
 from app.domain.score.model.measure import Measure, Voice
 from app.domain.score.model.score import Part, Score
@@ -199,6 +200,50 @@ def score_with_a_tie_between_two_notes() -> Score:
     tied_voice = replace(voice, events=(tied_note, second_note))
     tied_measure = replace(measure, voices=(tied_voice,))
     return Score(parts=(replace(part, measures=(tied_measure,)),))
+
+
+def score_with_a_slurred_chord() -> Score:
+    """A chord `e1-n1` and `e1-n2` with a slur from its first note to the note after it."""
+    part = score_with_a_tie_between_two_notes().parts[0]
+    (measure,) = part.measures
+    (voice,) = measure.voices
+    first, second = voice.events
+    assert isinstance(first, Note)
+    assert isinstance(second, Note)
+    lower = replace(
+        first, element_id=element_id_from_text("P1-pg1-m1-v1-e1-n1"), tied_to_next=False
+    )
+    upper_pitch = Pitch(step=Step.E, alteration=0, octave=4)
+    upper_id = element_id_from_text("P1-pg1-m1-v1-e1-n2")
+    upper = replace(lower, element_id=upper_id, pitch=upper_pitch)
+    chord_voice = replace(voice, events=(Chord(notes=(lower, upper)), second))
+    slur = Spanner(
+        kind=SpannerKind.SLUR,
+        start_element_id=lower.element_id,
+        end_element_id=second.element_id,
+    )
+    chord_measure = replace(measure, voices=(chord_voice,))
+    return Score(parts=(replace(part, measures=(chord_measure,), spanners=(slur,)),))
+
+
+def score_with_a_tie_over_the_bar_line() -> Score:
+    """The two tied notes of `score_with_a_tie_between_two_notes`, each in a bar of its own."""
+    part = score_with_a_tie_between_two_notes().parts[0]
+    (measure,) = part.measures
+    (voice,) = measure.voices
+    first, second = voice.events
+    assert isinstance(second, Note)
+    next_note = replace(second, element_id=element_id_from_text("P1-pg1-m2-v1-e1"))
+    first_bar = replace(measure, voices=(replace(voice, events=(first,)),))
+    second_bar = replace(
+        measure,
+        element_id=element_id_from_text("P1-pg1-m2"),
+        index=1,
+        printed_time_signature=None,
+        printed_clefs=(),
+        voices=(replace(voice, events=(next_note,)),),
+    )
+    return Score(parts=(replace(part, measures=(first_bar, second_bar)),))
 
 
 def score_with_a_short_middle_measure() -> Score:

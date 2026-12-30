@@ -19,7 +19,7 @@ from app.domain.score.model.events import Note, Rest, reading_of
 from app.domain.score.model.measure import notes_and_rests_of_measure
 from app.domain.score.model.score import Score
 from app.domain.score.views.spanners_at import chord_ids_of
-from app.domain.score.views.tie_chains import ids_tied_into, tied_with
+from app.domain.score.views.tie_chains import ids_tied_into, links_of_score, tied_with
 
 
 def replacement_edits(
@@ -31,15 +31,32 @@ def replacement_edits(
     """
     own_edit = ReplaceEvent(element_id=element_id, replacement=replacement)
     shown = reading_of(_element_of(score=score, element_id=element_id))
-    if not isinstance(shown, NoteReading) or not isinstance(replacement, NoteReading):
+    pitch = _new_pitch(shown=shown, replacement=replacement)
+    if pitch is None:
         return (own_edit,)
-    if shown.pitch == replacement.pitch:
-        return (own_edit,)
+    tied_ids = _ids_still_tied(score=score, element_id=element_id, replacement=replacement)
     tied_edits = tuple(
-        _pitch_edit(score=score, element_id=tied_id, pitch=replacement.pitch)
-        for tied_id in tied_with(score=score, element_id=element_id)
+        _pitch_edit(score=score, element_id=tied_id, pitch=pitch) for tied_id in tied_ids
     )
     return (*tied_edits, own_edit)
+
+
+def _new_pitch(*, shown: EventReading, replacement: EventReading) -> Pitch | None:
+    """The pitch a note changes to; None if it stays, or one of the two is a rest."""
+    if isinstance(shown, NoteReading) and isinstance(replacement, NoteReading):
+        return replacement.pitch if replacement.pitch != shown.pitch else None
+    return None
+
+
+def _ids_still_tied(
+    *, score: Score, element_id: ElementId, replacement: EventReading
+) -> tuple[ElementId, ...]:
+    """The same change may remove the note's tie; the notes after it then stay as they are."""
+    removes_own_tie = isinstance(replacement, NoteReading) and not replacement.tied_to_next
+    links = tuple(links_of_score(score))
+    if removes_own_tie:
+        links = tuple(link for link in links if link.from_id != element_id)
+    return tied_with(links=links, element_id=element_id)
 
 
 def removal_edits(*, score: Score, element_id: ElementId) -> tuple[ScoreEdit, ...]:

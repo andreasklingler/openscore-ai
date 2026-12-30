@@ -160,7 +160,7 @@ def accept_edits(*, review: StoredReview, submitted: SubmittedEdits) -> Correcte
 def correct_note(*, review: StoredReview, submitted: SubmittedCorrection) -> CorrectedByUser:
     """A correction applies only if the note still says what the user saw.
 
-    The AI's changes to the bar of that voice are saved with it, because the AI changes nothing
+    The AI's changes to the bars it touches are saved with it, because the AI changes nothing
     there afterwards and they would otherwise be gone.
 
     Raises:
@@ -315,9 +315,10 @@ def _free_event_id(*, review: StoredReview, voice_id: VoiceId) -> ElementId:
 
 def _require_chord_stays_whole(*, shown_score: Score, correction: NoteCorrection) -> None:
     """One note of a chord keeps the chord's length and cannot become a rest."""
-    has_chord_id = event_id_of_element(correction.element_id) != correction.element_id
+    if event_id_of_element(correction.element_id) == correction.element_id:
+        return
     # A note left over from a chord keeps its id, yet is a note like any other.
-    if not has_chord_id or stands_alone(score=shown_score, element_id=correction.element_id):
+    if stands_alone(score=shown_score, element_id=correction.element_id):
         return
     replacement = correction.replacement
     if isinstance(replacement, RestReading):
@@ -333,9 +334,9 @@ def _ai_edits_to_keep(
 ) -> list[ScoreEdit]:
     """The AI's changes to the bars the user's edits lock.
 
-    A dynamic or slur locks no notes, so it keeps none.
+    A dynamic or slur edit is of no voice, so it keeps none.
     """
-    voice_ids = {voice_id_of_edit(edit) for edit in user_edits} - {None}
+    voice_ids = {voice_id_of_edit(edit) for edit in user_edits}
     return _ai_edits_in_voices(voice_ids=voice_ids, ai_changes=ai_changes)
 
 

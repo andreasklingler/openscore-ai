@@ -25,9 +25,8 @@ def tie_links(voice_lines: tuple[TimedVoiceLine, ...]) -> Iterator[TieLink]:
                 yield from _links_from(line=line, timed_event=timed_event)
 
 
-def tied_with(*, score: Score, element_id: ElementId) -> tuple[ElementId, ...]:
-    """The other notes that ties join with this one, directly or over further notes."""
-    links = tuple(_links_of_score(score))
+def tied_with(*, links: tuple[TieLink, ...], element_id: ElementId) -> tuple[ElementId, ...]:
+    """The other notes that the links join with this one, directly or over further notes."""
     chain_ids = [element_id]
     # The list grows while it is walked, until no tie leads further.
     for current_id in chain_ids:
@@ -38,10 +37,11 @@ def tied_with(*, score: Score, element_id: ElementId) -> tuple[ElementId, ...]:
 
 def ids_tied_into(*, score: Score, element_id: ElementId) -> tuple[ElementId, ...]:
     """The notes whose tie ends on this one."""
-    return tuple(link.from_id for link in _links_of_score(score) if link.to_id == element_id)
+    return tuple(link.from_id for link in links_of_score(score) if link.to_id == element_id)
 
 
-def _links_of_score(score: Score) -> Iterator[TieLink]:
+def links_of_score(score: Score) -> Iterator[TieLink]:
+    """Every tie of the score that leads to a note."""
     for part in score.parts:
         yield from tie_links(timed_events(part))
 

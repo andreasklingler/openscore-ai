@@ -21,6 +21,7 @@ from app.domain.review.handling.score_replacement import (
     score_without_event,
 )
 from app.domain.review.model.edits import InsertEvent, ScoreEdit
+from app.domain.review.model.recorded_decisions import voices_corrected_by_user
 from app.domain.score.basics.duration import Duration, NoteValue
 from app.domain.score.basics.element_id import ElementId, element_id_from_text
 from app.domain.score.basics.pitch import Pitch, Step
@@ -28,6 +29,7 @@ from app.domain.score.basics.provenance import NoteReading, RestReading
 from app.domain.score.model.events import Chord, Note
 from app.domain.score.model.score import Score
 from tests.support.sample_part_scores import QUARTER
+from tests.support.sample_scores import score_with_a_tie_over_the_bar_line
 from tests.unit.domain.review.ai_solving.builders import (
     SOPRANO_NOTE,
     change_to_d,
@@ -183,3 +185,25 @@ def test_a_removed_note_is_also_gone_from_what_was_read() -> None:
 
     events_as_read = removed.parts[0].measures[0].voices[0].events_as_read
     assert events_as_read == removed.parts[0].measures[0].voices[0].events
+
+
+def test_a_new_pitch_of_tied_notes_locks_both_their_bars() -> None:
+    score = score_with_a_tie_over_the_bar_line()
+    tied_reading = replace(_reading(Step.C), tied_to_next=True)
+    correction = NoteCorrection(
+        element_id=element_id_from_text("P1-pg1-m1-v1-e1"),
+        expected=tied_reading,
+        replacement=replace(tied_reading, pitch=Pitch(step=Step.D, alteration=0, octave=4)),
+    )
+
+    corrected = correct_note(
+        review=StoredReview(saved_score=score, decisions=(), resolutions=()),
+        submitted=SubmittedCorrection(
+            job_id=JobId(uuid4()),
+            correction=correction,
+            seen_score_version=FIRST_SCORE_VERSION,
+        ),
+    )
+
+    locked = voices_corrected_by_user((corrected.decision,))
+    assert locked == {"P1-pg1-m1-v1", "P1-pg1-m2-v1"}

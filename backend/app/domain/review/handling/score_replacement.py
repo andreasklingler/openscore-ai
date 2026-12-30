@@ -30,7 +30,14 @@ def score_without_event(*, score: Score, element_id: ElementId) -> Score:
 
 
 def score_without_chord_note(*, score: Score, element_id: ElementId) -> Score:
-    """Return the score with one note taken out of its chord."""
+    """Return the score with one note taken out of its chord.
+
+    Raises:
+        StaleEditError: If no chord has the note.
+    """
+    if not any(_ids_staying_in_chord(part=part, element_id=element_id) for part in score.parts):
+        message = f"no chord note with id {element_id!r} in the score"
+        raise StaleEditError(message)
     parts = tuple(
         _part_without_chord_note(part=part, element_id=element_id) for part in score.parts
     )

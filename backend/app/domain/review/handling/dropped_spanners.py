@@ -26,7 +26,7 @@ def score_with_dropped_spanners(*, score: Score, undone: UndoneCorrection) -> Sc
     restored_ids = _element_ids_of(score=undone.score_before, voice_ids=undone.voice_ids)
     parts = tuple(
         _part_with_dropped_spanners(
-            part=_part_without_moved_spanners(
+            part=_part_without_made_spanners(
                 part=part, part_before=part_before, part_after=part_after
             ),
             part_before=part_before,
@@ -39,7 +39,8 @@ def score_with_dropped_spanners(*, score: Score, undone: UndoneCorrection) -> Sc
     return replace(score, parts=parts)
 
 
-def _part_without_moved_spanners(*, part: Part, part_before: Part, part_after: Part) -> Part:
+def _part_without_made_spanners(*, part: Part, part_before: Part, part_after: Part) -> Part:
+    """Take away what the correction made, such as a moved slur, before the old ones return."""
     made = set(part_after.spanners) - set(part_before.spanners)
     spanners = tuple(spanner for spanner in part.spanners if spanner not in made)
     return replace(part, spanners=spanners)

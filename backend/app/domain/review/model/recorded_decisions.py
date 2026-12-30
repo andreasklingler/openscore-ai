@@ -122,10 +122,9 @@ def voices_corrected_by_user(decisions: tuple[RecordedDecision, ...]) -> frozens
     voice_ids: set[VoiceId] = set()
     for decision in decisions:
         if is_user_correction(decision):
-            # The user's own edit is last; edits of the AI saved with it come before.
-            voice_id = voice_id_of_edit(decision.accepted_edits[-1])
-            if voice_id is not None:
-                voice_ids.add(voice_id)
+            # One change may touch several bars, such as those of tied notes.
+            edited_ids = map(voice_id_of_edit, decision.accepted_edits)
+            voice_ids.update(voice_id for voice_id in edited_ids if voice_id is not None)
     return frozenset(voice_ids)
 
 
