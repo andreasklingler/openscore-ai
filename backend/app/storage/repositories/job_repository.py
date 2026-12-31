@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import (
     MAXIMUM_JOB_RECOVERIES,
+    MAXIMUM_OVERNIGHT_READ_RECOVERIES,
     MINIMUM_PAGE_COUNT,
     RUNNING_JOB_STATES,
     Job,
@@ -45,11 +46,13 @@ class NewJob:
         pdf_sha256: Hex SHA-256 of the stored PDF.
         check_parts_first: Whether reading waits until the user confirmed what the sheet survey
             found.
+        read_overnight: Whether the pages are read at the cheaper delayed price.
     """
 
     upload_file_name: str
     pdf_sha256: str
     check_parts_first: bool = False
+    read_overnight: bool = False
 
     def __post_init__(self) -> None:
         """Check the PDF hash, so no invalid job reaches the database."""
@@ -90,6 +93,7 @@ class JobRepository:
             tokens_used=0,
             recovery_count=0,
             check_parts_first=new_job.check_parts_first,
+            read_overnight=new_job.read_overnight,
             created_at=now,
             updated_at=now,
         )
@@ -234,16 +238,19 @@ class JobRepository:
         """Whether the user asked to check the parts before the sheet is read."""
         return self._load_row(job_id).check_parts_first
 
-    def claim_oldest_confirmed_job(self) -> Job | None:
+    def claim_oldest_confirmed_job(self, *, read_overnight_values: frozenset[bool]) -> Job | None:
         """Move the oldest waiting job with a stored choice to `transcribing` and return it.
 
         Returns None if no waiting job has a choice. Claiming is one conditional `UPDATE`, as
-        in `claim_oldest_uploaded_job`.
+        in `claim_oldest_uploaded_job`, limited to these `read_overnight` values.
         """
         oldest_confirmed_job_id = (
             select(JobRow.id)
             .join(ReadingChoiceRow, ReadingChoiceRow.job_id == JobRow.id)
-            .where(JobRow.state == JobState.AWAITING_CHOICE)
+            .where(
+                JobRow.state == JobState.AWAITING_CHOICE,
+                JobRow.read_overnight.in_(read_overnight_values),
+            )
             .order_by(JobRow.created_at, JobRow.id)
             .limit(1)
             .scalar_subquery()
@@ -285,35 +292,51 @@ class JobRepository:
         return _job_from_row(claimed_row)
 
     def recover_interrupted_jobs(self, *, interrupted_states: frozenset[JobState]) -> JobRecovery:
-        """Restart every job a crash left in one of `interrupted_states`, up to the limit.
+        """Restart every job a crash left in one of `interrupted_states`, up to its limit.
 
-        Run when the worker starts: a job is only in a running state while a worker runs it, so
-        one found at start was interrupted. A job recovered fewer than `MAXIMUM_JOB_RECOVERIES`
-        times goes back to `uploaded` and its recovery count goes up by one. A job that would be
-        recovered once more fails with `internal_error` instead, so a job that keeps crashing
-        the worker does not loop forever.
-
-        Args:
-            interrupted_states: The running states to recover, each `preparing`, `surveying`
-                or `transcribing`.
+        Run at worker start. Each is counted; a job at its limit fails, so none loops forever.
         """
         _require_running_states(interrupted_states)
+        # First: the two steps below would otherwise take these rows too.
+        overnight_rows = self._return_overnight_reads_to_waiting()
         failed_rows = self._fail_jobs_at_the_recovery_limit(interrupted_states)
         restarted_rows = self._return_jobs_to_uploaded(interrupted_states)
         return JobRecovery(
-            restarted_jobs=_jobs_oldest_first(restarted_rows),
+            restarted_jobs=_jobs_oldest_first((*overnight_rows, *restarted_rows)),
             failed_jobs=_jobs_oldest_first(failed_rows),
         )
+
+    def _return_overnight_reads_to_waiting(self) -> Sequence[JobRow]:
+        """Put cut off overnight readings back in line, up to their own limit."""
+        statement = (
+            update(JobRow)
+            .where(
+                JobRow.state == JobState.TRANSCRIBING,
+                JobRow.read_overnight,
+                JobRow.id.in_(select(ReadingChoiceRow.job_id)),
+                JobRow.overnight_recovery_count < MAXIMUM_OVERNIGHT_READ_RECOVERIES,
+            )
+            .values(
+                state=JobState.AWAITING_CHOICE,
+                overnight_recovery_count=JobRow.overnight_recovery_count + 1,
+                updated_at=self._clock(),
+            )
+            .returning(JobRow)
+        )
+        return self._session.scalars(statement).all()
 
     def _fail_jobs_at_the_recovery_limit(
         self, interrupted_states: frozenset[JobState]
     ) -> Sequence[JobRow]:
-        """Fail the interrupted jobs that were recovered `MAXIMUM_JOB_RECOVERIES` times."""
+        """Fail the interrupted jobs that reached their recovery limit."""
         fail_statement = (
             update(JobRow)
             .where(
                 JobRow.state.in_(interrupted_states),
-                JobRow.recovery_count >= MAXIMUM_JOB_RECOVERIES,
+                or_(
+                    JobRow.recovery_count >= MAXIMUM_JOB_RECOVERIES,
+                    JobRow.overnight_recovery_count >= MAXIMUM_OVERNIGHT_READ_RECOVERIES,
+                ),
             )
             .values(
                 state=JobState.FAILED,

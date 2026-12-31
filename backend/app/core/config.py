@@ -147,6 +147,9 @@ class AppSettings(BaseSettings):
     page_render_dpi: int = Field(default=DEFAULT_PAGE_RENDER_DPI, gt=0)
     max_page_side_inches: float = Field(default=DEFAULT_MAX_PAGE_SIDE_INCHES, gt=0)
     worker_poll_interval_seconds: float = Field(default=DEFAULT_WORKER_POLL_INTERVAL_SECONDS, gt=0)
+    # Offer to read a piece overnight, at the AI provider's cheaper delayed price. Off until a
+    # paid test showed that a delayed answer arrives without being stored at the provider.
+    overnight_reading_enabled: bool = False
     # Optional so the API starts without a key; creating the LLM client fails without one.
     openai_api_key: SecretStr | None = None
     midi_tempo: int = Field(default=DEFAULT_MIDI_TEMPO, gt=0)

@@ -21,6 +21,7 @@ from app.api.shared.unexpected_error_middleware import UnexpectedErrorMiddleware
 from app.api.uploads.export import create_export_router
 from app.api.uploads.jobs import create_jobs_router
 from app.api.uploads.library import create_library_router
+from app.api.uploads.options import create_upload_options_router
 from app.api.uploads.part_sheets import create_part_sheets_router
 from app.api.uploads.playback import create_playback_router
 from app.api.uploads.reading_choice import create_reading_choice_router
@@ -70,6 +71,9 @@ def create_app(*, settings: AppSettings) -> FastAPI:
     jobs_router = create_jobs_router(job_service=services.job_service, settings=settings)
     application.include_router(jobs_router)
     application.include_router(create_library_router(services.library_service))
+    application.include_router(
+        create_upload_options_router(offers_overnight_reading=settings.overnight_reading_enabled)
+    )
     application.include_router(
         create_part_sheets_router(
             part_sheet_service=services.part_sheet_service,

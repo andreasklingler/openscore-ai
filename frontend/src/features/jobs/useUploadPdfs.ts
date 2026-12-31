@@ -12,6 +12,7 @@ export type FailedUpload = {
 type Uploads = {
   files: File[]
   checkPartsFirst: boolean
+  readOvernight: boolean
 }
 
 /**
@@ -22,12 +23,16 @@ export function useUploadPdfs() {
   const queryClient = useQueryClient()
   const [finishedCount, setFinishedCount] = useState(0)
 
-  async function uploadEach({ files, checkPartsFirst }: Uploads): Promise<FailedUpload[]> {
+  async function uploadEach({
+    files,
+    checkPartsFirst,
+    readOvernight,
+  }: Uploads): Promise<FailedUpload[]> {
     const failedUploads: FailedUpload[] = []
     setFinishedCount(0)
     for (const file of files) {
       try {
-        await uploadPdf(file, { checkPartsFirst })
+        await uploadPdf(file, { checkPartsFirst, readOvernight })
         await queryClient.invalidateQueries({ queryKey: JOBS_QUERY_KEY })
       } catch (error) {
         failedUploads.push({ file, error: asError(error) })
