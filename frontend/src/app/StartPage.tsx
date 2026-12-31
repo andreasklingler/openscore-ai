@@ -1,6 +1,7 @@
 import { BackendStatusIndicator } from './BackendStatusIndicator.tsx'
 import { AppHeader } from '../components/AppHeader.tsx'
 import { UploadPage } from '../features/jobs/UploadPage.tsx'
+import { Library } from '../features/library/Library.tsx'
 import styles from './StartPage.module.css'
 import { useBackendStatus } from './useBackendStatus.ts'
 
@@ -21,7 +22,7 @@ export function StartPage() {
           <h1 className={styles.heading}>OpenScore AI</h1>
           <p className={styles.lead}>{INTRODUCTION}</p>
         </div>
-        <UploadPage />
+        <UploadPage pieceList={<Library />} />
       </main>
     </>
   )
