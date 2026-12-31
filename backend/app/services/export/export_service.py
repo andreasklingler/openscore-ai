@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.jobs.export_files import ExportFormat, export_file_name
 from app.domain.jobs.job import JobId, JobState, require_job_state_in
+from app.domain.library.labelled_score import renames_score, score_with_texts
+from app.domain.library.piece import PieceTexts
 from app.domain.review.corrections.automatic.automatic_corrections import (
     apply_automatic_corrections,
     marked_element_ids,
@@ -33,6 +35,7 @@ from app.services.common.musicxml_cache import (
     accepted_decisions_of,
     corrected_score_with_words,
 )
+from app.storage.labels.piece_label_repository import PieceLabelRepository
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.job_repository import JobRepository
 from app.storage.repositories.review_decision_repository import ReviewDecisionRepository
@@ -68,6 +71,7 @@ class _ExportSource:
     upload_file_name: str
     musicxml_inputs: MusicXmlInputs
     decisions: tuple[RecordedDecision, ...]
+    texts: PieceTexts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -158,7 +162,7 @@ class ExportService:
         """
         export_source = self._load_export_source(job_id)
         return ScoreToExport(
-            score=corrected_score_with_words(export_source.musicxml_inputs),
+            score=_downloaded_score(export_source),
             upload_file_name=export_source.upload_file_name,
         )
 
@@ -171,6 +175,7 @@ class ExportService:
             decisions = ReviewDecisionRepository(session=session).list_decisions(job_id)
             part_sheets = load_confirmed_part_sheets(session=session, job_id=job_id)
             resolutions = AiResolutionRepository(session=session).list_resolutions(job_id)
+            labels = PieceLabelRepository(session=session).get_labels(job_id)
         return _ExportSource(
             job_id=job_id,
             upload_file_name=job.upload_file_name,
@@ -181,32 +186,39 @@ class ExportService:
                 part_sheets=part_sheets,
             ),
             decisions=decisions,
+            texts=labels.texts,
         )
 
     def _file_content(self, *, export_source: _ExportSource, export_format: ExportFormat) -> bytes:
         """Write the score in `export_format`; only the PDF marks corrected bars."""
         match export_format:
             case ExportFormat.MUSICXML:
-                return self._musicxml_cache.musicxml_of(
-                    job_id=export_source.job_id, inputs=export_source.musicxml_inputs
-                )
+                return self._musicxml_content(export_source)
             case ExportFormat.MIDI:
-                score = corrected_score_with_words(export_source.musicxml_inputs)
+                score = _downloaded_score(export_source)
                 return midi_from_score(score=score, settings=self._midi_settings)
             case ExportFormat.PDF:
                 engraving_musicxml = musicxml_for_engraving_from_score(
-                    corrected_score_with_words(export_source.musicxml_inputs),
+                    _downloaded_score(export_source),
                     marked_element_ids=_marked_ids_of(export_source),
                 )
                 return pdf_from_musicxml(engraving_musicxml)
             case _:
                 assert_never(export_format)
 
+    def _musicxml_content(self, export_source: _ExportSource) -> bytes:
+        """The review's file, unless the user renamed the piece: then it is written anew."""
+        if renames_score(export_source.texts):
+            return musicxml_from_score(_downloaded_score(export_source))
+        return self._musicxml_cache.musicxml_of(
+            job_id=export_source.job_id, inputs=export_source.musicxml_inputs
+        )
+
     def _transposed_content(
         self, *, export_source: _ExportSource, export_format: ExportFormat, semitones: int
     ) -> bytes:
         """Write the moved score; it is not kept, so the cache of the review's file is not used."""
-        score = corrected_score_with_words(export_source.musicxml_inputs)
+        score = _downloaded_score(export_source)
         moved_score = transposed_score(score=score, semitones=semitones)
         match export_format:
             case ExportFormat.MUSICXML:
@@ -220,6 +232,12 @@ class ExportService:
                 return pdf_from_musicxml(engraving_musicxml)
             case _:
                 assert_never(export_format)
+
+
+def _downloaded_score(export_source: _ExportSource) -> Score:
+    """The score with every correction, under the user's title and composer."""
+    score = corrected_score_with_words(export_source.musicxml_inputs)
+    return score_with_texts(score=score, texts=export_source.texts)
 
 
 def _marked_ids_of(export_source: _ExportSource) -> frozenset[ElementId]:
