@@ -5,12 +5,8 @@ import type {
   SurveyResponse,
   SurveyStaffResponse,
 } from '../../api/readingChoice.ts'
-import {
-  INSTRUMENT_LABELS,
-  KEYS_OF_INSTRUMENT,
-  type PerformerKind,
-  VOICE_LABELS,
-} from './performerKinds.ts'
+import { KEYS_OF_INSTRUMENT, type PerformerKind, VOICE_LABELS } from './performerKinds.ts'
+import { INSTRUMENT_LABELS } from '../../lib/instrumentLabels.ts'
 
 /** A staff holds one performer, or two that share it. */
 export const MAXIMUM_PERFORMERS = 2
