@@ -294,8 +294,7 @@ class JobRepository:
     def recover_interrupted_jobs(self, *, interrupted_states: frozenset[JobState]) -> JobRecovery:
         """Restart every job a crash left in one of `interrupted_states`, up to its limit.
 
-        Run when the worker starts: each recovery is counted, and a job at its limit fails, so
-        one that crashes the worker does not loop. An overnight reading goes back to waiting.
+        Run at worker start. Each is counted; a job at its limit fails, so none loops forever.
         """
         _require_running_states(interrupted_states)
         # First: the two steps below would otherwise take these rows too.
