@@ -21,6 +21,7 @@ from app.api.uploads.export import create_export_router
 from app.api.uploads.jobs import create_jobs_router
 from app.api.uploads.library import create_library_router
 from app.api.uploads.part_sheets import create_part_sheets_router
+from app.api.uploads.playback import create_playback_router
 from app.api.uploads.reading_choice import create_reading_choice_router
 from app.api.uploads.scan_placement import create_scan_placement_router
 from app.api.uploads.voice_sheets import create_voice_sheet_router
@@ -83,6 +84,7 @@ def create_app(*, settings: AppSettings) -> FastAPI:
     )
     _include_score_routes(application=application, services=services)
     application.include_router(create_export_router(services.export_service))
+    application.include_router(create_playback_router(services.export_service))
     voice_sheet_service = VoiceSheetService(export_service=services.export_service)
     application.include_router(create_voice_sheet_router(voice_sheet_service))
     application.include_router(
