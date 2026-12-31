@@ -25,6 +25,8 @@ const ALLOWED_AREAS = {
   // The history of a score's changes, shown beside it.
   'features/history/': ['api', 'components', 'lib'],
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
+  // Playing the score.
+  'features/listen/': ['api', 'components', 'lib'],
   // The list of pieces with what each is found by; it shows the job cards.
   'features/library/': ['api', 'components', 'features/jobs', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
@@ -35,6 +37,7 @@ const ALLOWED_AREAS = {
     'components',
     'features/checks',
     'features/history',
+    'features/listen',
     'features/partSheets',
     'features/review',
     'lib',
