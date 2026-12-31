@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { JobResponse } from '../../api/apiClient.ts'
 import { Notice } from '../../components/Notice.tsx'
 import { JobList } from '../jobs/JobList.tsx'
 import { useJobs } from '../jobs/useJobs.ts'
+import { usePiecePlayer } from '../listen/usePiecePlayer.ts'
 import { filtersOfEntry, matchesSearch, type LibraryEntry } from './pieceFilter.ts'
 import { PieceFilters } from './PieceFilters.tsx'
 import { PieceHeading } from './PieceHeading.tsx'
+import { isPlayable } from './isPlayable.ts'
 import { usePieces } from './usePieces.ts'
 import styles from './Library.module.css'
 
@@ -18,6 +20,7 @@ export function Library() {
   const [toggledFilters, setToggledFilters] = useState<ReadonlySet<string>>(new Set())
   const jobs = useJobs().data ?? []
   const { pieceByJobId, hasLoadFailed } = usePieces(jobs)
+  const player = usePiecePlayer()
 
   function entryOfJob(job: JobResponse): LibraryEntry {
     return { job, piece: pieceByJobId.get(job.id) }
@@ -34,6 +37,22 @@ export function Library() {
     return passesFilters && matchesSearch(entry, search)
   }
 
+  function hasStopButton(job: JobResponse): boolean {
+    const hasHeading = pieceByJobId.has(job.id)
+    const isOnScreen = hasHeading && isShown(job)
+    return isPlayable(job) && isOnScreen
+  }
+
+  // A piece is stopped on its card, so it falls silent once no card can do that any more.
+  const isStoppable = jobs.some((job) => job.id === player.playingJobId && hasStopButton(job))
+  const isUnstoppable = player.playingJobId !== null && !isStoppable
+  const { stop } = player
+  useEffect(() => {
+    if (isUnstoppable) {
+      stop()
+    }
+  }, [isUnstoppable, stop])
+
   function toggleFilter(filter: string): void {
     const nextFilters = new Set(chosenFilters)
     if (nextFilters.has(filter)) {
@@ -46,7 +65,15 @@ export function Library() {
 
   function renderHeading(job: JobResponse) {
     const piece = pieceByJobId.get(job.id)
-    return piece === undefined ? undefined : <PieceHeading job={job} piece={piece} />
+    if (piece === undefined) {
+      return undefined
+    }
+    const listening = {
+      isPlaying: player.playingJobId === job.id,
+      hasFailed: player.failedJobId === job.id,
+      playOrStop: () => player.playOrStop(job.id),
+    }
+    return <PieceHeading job={job} piece={piece} listening={listening} />
   }
 
   return (

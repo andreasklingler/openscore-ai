@@ -25,14 +25,14 @@ const ALLOWED_AREAS = {
   // The history of a score's changes, shown beside it.
   'features/history/': ['api', 'components', 'lib'],
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
+  // The list of pieces with what each is found by; it shows the job cards.
+  'features/library/': ['api', 'components', 'features/jobs', 'features/listen', 'lib'],
   // Playing the score.
   'features/listen/': ['api', 'components', 'features/review', 'lib', 'listening'],
   // What the drawn score and the note box know of the player, so that they need not import it.
   'listening/': [],
   // Practice tracks use the listening sound.
   'features/practice/': ['api', 'components', 'features/listen', 'lib'],
-  // The list of pieces with what each is found by; it shows the job cards.
-  'features/library/': ['api', 'components', 'features/jobs', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
   'features/scanPlacement/': ['api', 'components', 'lib'],
   // The screen of one piece: its score with the panel beside it.
