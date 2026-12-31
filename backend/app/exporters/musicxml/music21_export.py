@@ -47,6 +47,7 @@ from app.exporters.musicxml.title_credits import (
     TitleCredit,
     printed_title_credits_of_score,
     title_credits_of_score,
+    voice_sheet_credits_of_score,
 )
 from app.exporters.notation.music21_overfull_bars import bars_kept_as_read
 from app.exporters.sound.midi_settings import MidiSettings
@@ -118,6 +119,25 @@ def musicxml_for_engraving_from_score(
     content = _NotationContent(
         title_credits=printed_title_credits_of_score(score),
         marked_element_ids=marked_element_ids,
+    )
+    return _musicxml_with_content(score=score, content=content)
+
+
+def musicxml_for_voice_sheet_from_score(*, score: Score, voice_name: str) -> bytes:
+    """Write the MusicXML a voice sheet is engraved from: all black, headed by the voice name.
+
+    Args:
+        score: The score of the sheet.
+        voice_name: The voice or voices on it.
+
+    Returns:
+        The MusicXML file, UTF-8 encoded.
+
+    Raises:
+        ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
+    """
+    content = _NotationContent(
+        title_credits=voice_sheet_credits_of_score(score=score, voice_name=voice_name)
     )
     return _musicxml_with_content(score=score, content=content)
 
