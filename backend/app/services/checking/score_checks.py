@@ -37,6 +37,7 @@ from app.domain.review.model.issues.review_issue import ReviewIssue
 from app.domain.review.rule_checks.layer.rule_check_layer import RuleCheckLayer
 from app.domain.score.model.score import Score
 from app.imaging.notes.note_head_check import NoteHeadPositionLayer
+from app.imaging.notes.writer_habit_check import WriterHabitLayer
 from app.imaging.pixels.page_analysis import AnalyzedPage
 from app.imaging.pixels.page_pixels import UnreadablePageImageError
 from app.services.checking.check_settings import ReviewCheckSettings
@@ -71,9 +72,7 @@ class ScoreChecker:
         )
         score = corrections.score
         rule_check_issues = await self._check_rules(score=score, inputs=inputs)
-        note_heads = await self._check_note_heads(
-            score=score, page_image_hashes=inputs.page_image_hashes
-        )
+        note_heads = await self._check_note_heads(score=score, inputs=inputs)
         part_sheet_issues = await _compare_part_sheets(score=score, inputs=inputs)
         twin_issues = await _compare_twin_passages(score=score, inputs=inputs)
         music_issues = (*rule_check_issues, *note_heads.issues, *part_sheet_issues, *twin_issues)
@@ -113,19 +112,24 @@ class ScoreChecker:
         )
         return await rule_check_layer.run(score)
 
-    async def _check_note_heads(
-        self, *, score: Score, page_image_hashes: Mapping[int, ContentHash]
-    ) -> _NoteHeadFindings:
-        """Measure the note heads on the page images, unless the check is switched off."""
+    async def _check_note_heads(self, *, score: Score, inputs: CheckInputs) -> _NoteHeadFindings:
+        """Measure the note heads on the page images, unless the check is switched off.
+
+        Heads that cannot be measured are shown only where the writer's habits make them doubtful.
+        """
         note_head_check_settings = self._check_settings.note_head_check
         if note_head_check_settings is None:
             return _NoteHeadFindings(issues=(), skipped_a_page=False)
+        page_image_hashes = inputs.page_image_hashes
         analyzed_pages = await anyio.to_thread.run_sync(self._analyzed_pages, page_image_hashes)
         note_head_layer = NoteHeadPositionLayer(
             settings=note_head_check_settings, pages=analyzed_pages
         )
+        habit_issues = await _check_writer_habits(
+            score=score, inputs=inputs, analyzed_pages=analyzed_pages
+        )
         return _NoteHeadFindings(
-            issues=await note_head_layer.run(score),
+            issues=(*await note_head_layer.run(score), *habit_issues),
             skipped_a_page=len(analyzed_pages) < len(page_image_hashes),
         )
 
@@ -146,6 +150,16 @@ class ScoreChecker:
                     "Note head check skips page %d: %s", page_number, type(error).__name__
                 )
         return analyzed_pages
+
+
+async def _check_writer_habits(
+    *, score: Score, inputs: CheckInputs, analyzed_pages: Mapping[int, AnalyzedPage]
+) -> tuple[ReviewIssue, ...]:
+    """A note the user put there is not doubted."""
+    layer = WriterHabitLayer(habits=inputs.writer_habits, pages=analyzed_pages)
+    issues = await layer.run(score)
+    confirmed_ids = confirmed_element_ids(inputs.accepted_decisions)
+    return tuple(issue for issue in issues if issue.target_id not in confirmed_ids)
 
 
 async def _compare_part_sheets(*, score: Score, inputs: CheckInputs) -> tuple[ReviewIssue, ...]:

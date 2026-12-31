@@ -140,6 +140,8 @@ title, because Verovio would let long texts overlap or leave the page.
   again, because the score is about to change.
 - Uses the job's last score version. File name from the upload's name, made
   safe (letters, digits, `-`, `_` only), e.g. `choir-piece.musicxml`.
+- A title or composer changed in the library replaces the sheet's in every
+  downloaded file.
 - File response with an explicit `response_class`.
 
 ## Tests
@@ -190,6 +192,6 @@ A download can be transposed; the stored score stays as the sheet has it.
 - `GET /api/v1/jobs/{id}/transposition` names the key before and after and warns about every part
   that leaves the usual range of its voice or instrument, each voice of a shared part against its
   own range. Unknown voices are not checked, nor instruments whose transposition is unknown.
-- MusicXML, MIDI, PDF and voice sheets take `semitones`.
+- MusicXML, MIDI, PDF, voice sheets and playback (so also the practice tracks) take `semitones`.
 - One voice on a staff of its own, whose sound is known, can get an extra sheet for another instrument: it sounds the
   same, with that instrument's written notes and clef. Notes are not moved by octaves to suit it.

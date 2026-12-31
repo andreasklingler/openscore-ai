@@ -38,6 +38,7 @@ Routes of the review: its state, the notes and the changes of them.
 | [undone_notes.py](../../backend/app/api/review/undone_notes.py) | What an undo answers with: what was taken back, to redo it from. |
 | [review.py](../../backend/app/api/review/review.py) | Review routes: review state, decisions, page retry, page images and MusicXML. |
 | [checks.py](../../backend/app/api/review/checks.py) | The routes of the checks the user starts on selected bars, and of their proposals. |
+| [writer.py](../../backend/app/api/review/writer.py) | The routes of whose handwriting a piece is in. |
 
 ## [app/api/uploads](../../backend/app/api/uploads)
 
@@ -48,7 +49,9 @@ Routes of uploads: jobs, their confirm step, part sheets and downloads.
 | [export.py](../../backend/app/api/uploads/export.py) | Export route: a job's score as a MusicXML, MIDI or PDF file to download. |
 | [jobs.py](../../backend/app/api/uploads/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
 | [library.py](../../backend/app/api/uploads/library.py) | Library routes: list the pieces, and change what a piece is called and tagged. |
+| [options.py](../../backend/app/api/uploads/options.py) | The route that says what an upload can ask for. |
 | [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further scans for a job, list, match and remove them. |
+| [playback.py](../../backend/app/api/uploads/playback.py) | Playback route: what a job's score sounds like, for listening in the browser. |
 | [scan_placement.py](../../backend/app/api/uploads/scan_placement.py) | Routes that put an added scan into the score and take it out again. |
 | [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [voice_sheets.py](../../backend/app/api/uploads/voice_sheets.py) | Voice sheet routes: a job's voices, and their sheets to look at or download. |
@@ -128,10 +131,19 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 | [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a job can be downloaded in, and the names of those files. |
 | [job.py](../../backend/app/domain/jobs/job.py) | Jobs and their pages: the states they go through and what is stored about them. |
 | [part_sheet.py](../../backend/app/domain/jobs/part_sheet.py) | Part sheets: further PDFs of a job, each one singer's or instrument's music. |
+| [playback.py](../../backend/app/domain/jobs/playback.py) | What a score sounds like: its notes in time, voice line by voice line, and the bars played. |
 | [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every change, such as a fix or an added scan, saves a new one. |
 | [stored_surveys.py](../../backend/app/domain/jobs/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
 | [stored_transcriptions.py](../../backend/app/domain/jobs/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
 | [uploads.py](../../backend/app/domain/jobs/uploads.py) | Errors for uploaded files that cannot become a job. |
+| [writer.py](../../backend/app/domain/jobs/writer.py) | Whose handwriting a piece is in. |
+
+## [app/domain/learning](../../backend/app/domain/learning)
+
+| Module | What it does |
+|---|---|
+| [habit_descriptions.py](../../backend/app/domain/learning/habit_descriptions.py) | A writer's habit in words. |
+| [misreads.py](../../backend/app/domain/learning/misreads.py) | Which misreadings of one writer the user keeps correcting. |
 
 ## [app/domain/library](../../backend/app/domain/library)
 
@@ -139,6 +151,7 @@ What the library shows about a piece.
 
 | Module | What it does |
 |---|---|
+| [labelled_score.py](../../backend/app/domain/library/labelled_score.py) | The score under the title and composer the user gave the piece in the library. |
 | [piece.py](../../backend/app/domain/library/piece.py) | A piece as the library shows it: what its score says, and what the user changed or added. |
 | [score_summary.py](../../backend/app/domain/library/score_summary.py) | Sum up a score for the library: title, composer, first words, voices and instruments. |
 
@@ -652,6 +665,7 @@ How a score sounds: MIDI tracks, note timing and loudness.
 | [loudness.py](../../backend/app/exporters/sound/loudness.py) | How loud a part plays at each moment, from its dynamics and hairpins, as MIDI velocities. |
 | [midi_settings.py](../../backend/app/exporters/sound/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
 | [midi_tracks.py](../../backend/app/exporters/sound/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
+| [playback.py](../../backend/app/exporters/sound/playback.py) | The piece as the app plays it, by the same rules as the MIDI export. |
 | [signatures_for_export.py](../../backend/app/exporters/sound/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
 | [sounding_notes.py](../../backend/app/exporters/sound/sounding_notes.py) | The notes of a part as they sound: concert pitch, start and length in time, ties joined. |
 | [tie_marks.py](../../backend/app/exporters/sound/tie_marks.py) | Where each tie starts and stops, as files write ties. |
@@ -682,6 +696,7 @@ Measuring single notes and bars: note heads, ledger lines and crops.
 | [ledger_window.py](../../backend/app/imaging/notes/ledger_window.py) | The piece of a page looked at around one note, and the bands of ink in it. |
 | [note_head_check.py](../../backend/app/imaging/notes/note_head_check.py) | Review layer: flag notes whose head sits on another line or space than their pitch says. |
 | [note_heads.py](../../backend/app/imaging/notes/note_heads.py) | Measure where a note head sits on its staff, inside the box the AI gave for the note. |
+| [writer_habit_check.py](../../backend/app/imaging/notes/writer_habit_check.py) | Review layer: show the notes a writer is often misread on, if their head cannot be measured. |
 
 ## [app/imaging/pixels](../../backend/app/imaging/pixels)
 
@@ -708,6 +723,7 @@ How an AI call is made: the client interface, retries, budget, prompts and prove
 |---|---|
 | [call_provenance.py](../../backend/app/llm/calls/call_provenance.py) | Where an AI result came from: recorded with every stored result, for every stage. |
 | [client.py](../../backend/app/llm/calls/client.py) | The provider-agnostic LLM client interface (see docs/spec/modules/transcription.md). |
+| [delayed_client.py](../../backend/app/llm/calls/delayed_client.py) | An `LlmClient` that asks for every answer at the cheaper, delayed price. |
 | [errors.py](../../backend/app/llm/calls/errors.py) | Errors of LLM calls and stages (see the errors table in docs/spec/modules/transcription.md). |
 | [output_model.py](../../backend/app/llm/calls/output_model.py) | What the output schemas of all AI stages share: the base model and how blank text is read. |
 | [prompt_files.py](../../backend/app/llm/calls/prompt_files.py) | Versioned prompt files (docs/conventions.md, section 6). |
@@ -722,7 +738,8 @@ LLM providers: the only modules that import a vendor SDK.
 
 | Module | What it does |
 |---|---|
-| [openai_provider.py](../../backend/app/llm/providers/openai_provider.py) | The OpenAI provider: the only module that imports the OpenAI SDK. |
+| [openai_answers.py](../../backend/app/llm/providers/openai_answers.py) | What OpenAI answers, in our own terms: errors, finished responses and delayed ones. |
+| [openai_provider.py](../../backend/app/llm/providers/openai_provider.py) | The OpenAI provider: with openai_answers.py, the only modules that import the OpenAI SDK. |
 | [unconfigured_client.py](../../backend/app/llm/providers/unconfigured_client.py) | The client the worker uses while no API key is configured. |
 
 ## [app/llm/review](../../backend/app/llm/review)
@@ -942,6 +959,7 @@ The review of a score: its state, decisions and the AI that settles doubts.
 | [proposal_review.py](../../backend/app/services/review/proposal_review.py) | List, accept and reject what the checks of a job proposed. |
 | [bars_to_judge.py](../../backend/app/services/review/bars_to_judge.py) | Which selected bars a check or a comparison with a part sheet puts to the AI. |
 | [selection_checks.py](../../backend/app/services/review/selection_checks.py) | Check or compare the bars the user selected: the AI judges them and proposes changes. |
+| [writer_habits.py](../../backend/app/services/review/writer_habits.py) | Work out a writer's habits from what the user corrected in the writer's other pieces. |
 
 ## [app/services/survey](../../backend/app/services/survey)
 
@@ -1012,6 +1030,7 @@ One repository per table group: they load and save domain objects.
 | [ai_resolution_repository.py](../../backend/app/storage/repositories/ai_resolution_repository.py) | Save and load what the AI settled of a job's review, as JSON read back through Pydantic. |
 | [ai_usage_repository.py](../../backend/app/storage/repositories/ai_usage_repository.py) | Stores the tokens each job's AI calls used, one row per job and model. |
 | [job_repository.py](../../backend/app/storage/repositories/job_repository.py) | Load and save jobs in the `jobs` table. |
+| [job_writer_repository.py](../../backend/app/storage/repositories/job_writer_repository.py) | Save and read whose handwriting each job's piece is in. |
 | [page_repository.py](../../backend/app/storage/repositories/page_repository.py) | Load and save the pages of jobs in the `pages` table. |
 | [part_sheet_repository.py](../../backend/app/storage/repositories/part_sheet_repository.py) | Load and save the part sheets of jobs, their page images and what was read from them. |
 | [reading_choice_repository.py](../../backend/app/storage/repositories/reading_choice_repository.py) | Save and load the confirmed reading choice of a job in the `reading_choices` table. |

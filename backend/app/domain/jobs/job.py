@@ -27,6 +27,8 @@ SHA256_HEX_PATTERN = re.compile(r"[0-9a-f]{64}")
 # recovery after that fails it instead, so work that keeps crashing the worker (for example
 # out of memory) does not loop forever.
 MAXIMUM_JOB_RECOVERIES = 2
+MAXIMUM_OVERNIGHT_READ_RECOVERIES = 10
+"""An overnight reading runs for hours, so ordinary restarts cut it off more often."""
 MAXIMUM_PAGE_RETRY_RECOVERIES = 2
 
 

@@ -46,7 +46,8 @@ export interface paths {
          *     must limit the request body size to bound disk use.
          *
          *     With `check_parts_first`, reading waits until the user confirms what the first look
-         *     at the sheet found.
+         *     at the sheet found. With `read_overnight`, the reading is delayed and cheaper; it
+         *     always waits for that confirmation first. Ignored while overnight reading is off.
          */
         post: operations["upload_job_api_v1_jobs_post"];
         delete?: never;
@@ -719,6 +720,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Playback
+         * @description What the job's last score version sounds like.
+         *
+         *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
+         */
+        get: operations["get_playback_api_v1_jobs__job_id__playback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/proposals/accept": {
         parameters: {
             query?: never;
@@ -955,6 +978,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/writer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Writer
+         * @description The job's writer, the names used so far and the writer's habits.
+         */
+        get: operations["get_writer_api_v1_jobs__job_id__writer_get"];
+        /**
+         * Set Writer
+         * @description Save the job's writer.
+         */
+        put: operations["set_writer_api_v1_jobs__job_id__writer_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -967,6 +1014,26 @@ export interface paths {
          * @description List every piece with its title, composer, first words, voices and tags.
          */
         get: operations["list_pieces_api_v1_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upload-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upload Options
+         * @description What the upload form can offer.
+         */
+        get: operations["get_upload_options_api_v1_upload_options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1074,6 +1141,11 @@ export interface components {
              * Format: binary
              */
             file: Blob;
+            /**
+             * Read Overnight
+             * @default false
+             */
+            read_overnight: boolean;
         };
         /** Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post */
         Body_upload_part_sheet_api_v1_jobs__job_id__part_sheets_post: {
@@ -1736,6 +1808,62 @@ export interface components {
             score_bar_count: number;
             /** Score Version */
             score_version: number;
+        };
+        /**
+         * PlaybackResponse
+         * @description A piece as it is played.
+         */
+        PlaybackResponse: {
+            /** Lines */
+            lines: components["schemas"]["PlayedLineResponse"][];
+            /** Measure Element Ids */
+            measure_element_ids: string[][];
+            /** Measures */
+            measures: components["schemas"]["PlayedMeasureResponse"][];
+            /** Quarter Notes Per Minute */
+            quarter_notes_per_minute: number;
+        };
+        /**
+         * PlayedLineResponse
+         * @description The notes of one voice line of a part.
+         */
+        PlayedLineResponse: {
+            /** Notes */
+            notes: components["schemas"]["PlayedNoteResponse"][];
+            /** Part Id */
+            part_id: string;
+            /** Part Name */
+            part_name: string;
+            /** Voice Number */
+            voice_number: number;
+        };
+        /**
+         * PlayedMeasureResponse
+         * @description One playing of a written measure; times in quarter notes from the start of the piece.
+         */
+        PlayedMeasureResponse: {
+            /** Length */
+            length: number;
+            /** Measure Index */
+            measure_index: number;
+            /** Start */
+            start: number;
+        };
+        /**
+         * PlayedNoteResponse
+         * @description One sounding note; times in quarter notes from the start of the piece.
+         */
+        PlayedNoteResponse: {
+            /** Element Ids */
+            element_ids: string[];
+            /** Length */
+            length: number;
+            /** Midi Pitch */
+            midi_pitch: number;
+            /** Start */
+            start: number;
+            /** Velocity */
+            velocity: number;
         };
         /**
          * ProposalAnswerRequest
@@ -2437,6 +2565,14 @@ export interface components {
             /** Undone Words */
             undone_words: string;
         };
+        /**
+         * UploadOptionsResponse
+         * @description What this installation offers when a piece is uploaded.
+         */
+        UploadOptionsResponse: {
+            /** Offers Overnight Reading */
+            offers_overnight_reading: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -2495,6 +2631,30 @@ export interface components {
             score_version: number;
             /** Words */
             words: string;
+        };
+        /**
+         * WriterRequest
+         * @description Say whose handwriting a piece is in.
+         */
+        WriterRequest: {
+            /** Checks Habits */
+            checks_habits: boolean;
+            /** Writer */
+            writer: string;
+        };
+        /**
+         * WriterResponse
+         * @description A job's writer and what is known about writers.
+         */
+        WriterResponse: {
+            /** Checks Habits */
+            checks_habits: boolean;
+            /** Habits */
+            habits: string[];
+            /** Known Writers */
+            known_writers: string[];
+            /** Writer */
+            writer: string | null;
         };
     };
     responses: never;
@@ -3764,6 +3924,39 @@ export interface operations {
             };
         };
     };
+    get_playback_api_v1_jobs__job_id__playback_get: {
+        parameters: {
+            query?: {
+                semitones?: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     accept_proposals_api_v1_jobs__job_id__proposals_accept_post: {
         parameters: {
             query?: never;
@@ -4166,6 +4359,70 @@ export interface operations {
             };
         };
     };
+    get_writer_api_v1_jobs__job_id__writer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriterResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_writer_api_v1_jobs__job_id__writer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_pieces_api_v1_library_get: {
         parameters: {
             query?: never;
@@ -4182,6 +4439,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryResponse"];
+                };
+            };
+        };
+    };
+    get_upload_options_api_v1_upload_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOptionsResponse"];
                 };
             };
         };

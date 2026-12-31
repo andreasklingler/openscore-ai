@@ -35,6 +35,7 @@ from app.domain.jobs.score_versions import (
     ScoreVersionConflictError,
     next_score_version,
 )
+from app.domain.learning.misreads import MisreadKind
 from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
 from app.domain.part_sheets.reviewing.review_layer import differences_to_judge
 from app.domain.parts.model.part_assignment import PartAssignment, StaffPosition, SurveyNotice
@@ -73,6 +74,7 @@ from app.services.common.musicxml_cache import (
     corrected_score_with_words,
 )
 from app.services.jobs.job_service import JobWithPages, load_job_with_pages
+from app.services.review.writer_habits import WriterHabitReader
 from app.storage.engine.file_store import FileStore
 from app.storage.repositories.ai_resolution_repository import AiResolutionRepository
 from app.storage.repositories.job_repository import JobRepository
@@ -182,6 +184,7 @@ class _StoredReviewInput:
     resolutions: tuple[Resolution, ...] = ()
     """What the AI settled when the sheet was read and part sheets were matched."""
     is_checking_part_sheets: bool = False
+    writer_habits: frozenset[MisreadKind]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -259,6 +262,7 @@ class ReviewService:
         self._check_settings = check_settings
         self._score_checker = ScoreChecker(file_store=file_store, check_settings=check_settings)
         self._checks = BackgroundChecks(score_checker=self._score_checker)
+        self._writer_habits = WriterHabitReader()
         self.musicxml_cache = MusicXmlCache()
         """The files shown on the review screen; the download shares them."""
 
@@ -580,6 +584,7 @@ class ReviewService:
             part_sheets=part_sheets,
             resolutions=resolutions,
             is_checking_part_sheets=is_checking_part_sheets,
+            writer_habits=self._writer_habits.habits_for_job(session=session, job_id=job_id),
         )
 
     def _save_decision(self, decision_to_save: _DecisionToSave) -> None:
@@ -630,6 +635,7 @@ def _check_inputs(stored_input: _StoredReviewInput) -> CheckInputs:
         survey_notice=stored_input.survey_notice,
         part_sheets=stored_input.part_sheets,
         resolutions=stored_input.resolutions,
+        writer_habits=stored_input.writer_habits,
     )
 
 

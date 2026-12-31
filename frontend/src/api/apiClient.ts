@@ -24,6 +24,8 @@ export type PartSheetPlaceResponse = components['schemas']['PartSheetPlaceRespon
 export type PlacementSuggestionResponse = components['schemas']['PlacementSuggestionResponse']
 export type PageSuggestionResponse = components['schemas']['PageSuggestionResponse']
 export type PagePlacementRequest = components['schemas']['PagePlacementRequest']
+export type PieceResponse = components['schemas']['PieceResponse']
+export type PieceLabelsRequest = components['schemas']['PieceLabelsRequest']
 export type ScorePartResponse = components['schemas']['ScorePartResponse']
 export type PartSheetState = components['schemas']['PartSheetState']
 

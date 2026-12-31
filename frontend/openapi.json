@@ -232,6 +232,11 @@
             "format": "binary",
             "title": "File",
             "type": "string"
+          },
+          "read_overnight": {
+            "default": false,
+            "title": "Read Overnight",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2036,6 +2041,140 @@
         "title": "PlacementSuggestionResponse",
         "type": "object"
       },
+      "PlaybackResponse": {
+        "description": "A piece as it is played.",
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedLineResponse"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "measure_element_ids": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Measure Element Ids",
+            "type": "array"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedMeasureResponse"
+            },
+            "title": "Measures",
+            "type": "array"
+          },
+          "quarter_notes_per_minute": {
+            "title": "Quarter Notes Per Minute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quarter_notes_per_minute",
+          "lines",
+          "measures",
+          "measure_element_ids"
+        ],
+        "title": "PlaybackResponse",
+        "type": "object"
+      },
+      "PlayedLineResponse": {
+        "description": "The notes of one voice line of a part.",
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedNoteResponse"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "part_id": {
+            "title": "Part Id",
+            "type": "string"
+          },
+          "part_name": {
+            "title": "Part Name",
+            "type": "string"
+          },
+          "voice_number": {
+            "title": "Voice Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_id",
+          "part_name",
+          "voice_number",
+          "notes"
+        ],
+        "title": "PlayedLineResponse",
+        "type": "object"
+      },
+      "PlayedMeasureResponse": {
+        "description": "One playing of a written measure; times in quarter notes from the start of the piece.",
+        "properties": {
+          "length": {
+            "title": "Length",
+            "type": "number"
+          },
+          "measure_index": {
+            "title": "Measure Index",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "measure_index",
+          "start",
+          "length"
+        ],
+        "title": "PlayedMeasureResponse",
+        "type": "object"
+      },
+      "PlayedNoteResponse": {
+        "description": "One sounding note; times in quarter notes from the start of the piece.",
+        "properties": {
+          "element_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Element Ids",
+            "type": "array"
+          },
+          "length": {
+            "title": "Length",
+            "type": "number"
+          },
+          "midi_pitch": {
+            "title": "Midi Pitch",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "velocity": {
+            "title": "Velocity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "element_ids",
+          "start",
+          "length",
+          "midi_pitch",
+          "velocity"
+        ],
+        "title": "PlayedNoteResponse",
+        "type": "object"
+      },
       "ProposalAnswerRequest": {
         "additionalProperties": false,
         "description": "The proposals the user answers.",
@@ -3798,6 +3937,20 @@
         "title": "UndoneWordsResponse",
         "type": "object"
       },
+      "UploadOptionsResponse": {
+        "description": "What this installation offers when a piece is uploaded.",
+        "properties": {
+          "offers_overnight_reading": {
+            "title": "Offers Overnight Reading",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "offers_overnight_reading"
+        ],
+        "title": "UploadOptionsResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3938,6 +4091,69 @@
         ],
         "title": "WordsRequest",
         "type": "object"
+      },
+      "WriterRequest": {
+        "additionalProperties": false,
+        "description": "Say whose handwriting a piece is in.",
+        "properties": {
+          "checks_habits": {
+            "title": "Checks Habits",
+            "type": "boolean"
+          },
+          "writer": {
+            "maxLength": 100,
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "writer",
+          "checks_habits"
+        ],
+        "title": "WriterRequest",
+        "type": "object"
+      },
+      "WriterResponse": {
+        "description": "A job's writer and what is known about writers.",
+        "properties": {
+          "checks_habits": {
+            "title": "Checks Habits",
+            "type": "boolean"
+          },
+          "habits": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Habits",
+            "type": "array"
+          },
+          "known_writers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Known Writers",
+            "type": "array"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
+          }
+        },
+        "required": [
+          "writer",
+          "checks_habits",
+          "known_writers",
+          "habits"
+        ],
+        "title": "WriterResponse",
+        "type": "object"
       }
     }
   },
@@ -3992,7 +4208,7 @@
         ]
       },
       "post": {
-        "description": "Upload a PDF and create a job for it. The worker starts on it within seconds.\n\nReading stops one byte past the limit, which bounds memory. Starlette has already\nspooled the whole upload to a temporary file by then, so the server or proxy in front\nmust limit the request body size to bound disk use.\n\nWith `check_parts_first`, reading waits until the user confirms what the first look\nat the sheet found.",
+        "description": "Upload a PDF and create a job for it. The worker starts on it within seconds.\n\nReading stops one byte past the limit, which bounds memory. Starlette has already\nspooled the whole upload to a temporary file by then, so the server or proxy in front\nmust limit the request body size to bound disk use.\n\nWith `check_parts_first`, reading waits until the user confirms what the first look\nat the sheet found. With `read_overnight`, the reading is delayed and cheaper; it\nalways waits for that confirmation first. Ignored while overnight reading is off.",
         "operationId": "upload_job_api_v1_jobs_post",
         "requestBody": {
           "content": {
@@ -5853,6 +6069,62 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/playback": {
+      "get": {
+        "description": "What the job's last score version sounds like.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.",
+        "operationId": "get_playback_api_v1_jobs__job_id__playback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Playback",
+        "tags": [
+          "playback"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/proposals/accept": {
       "post": {
         "description": "Change the score as proposed; each bar is then the user's own correction.",
@@ -6581,6 +6853,95 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/writer": {
+      "get": {
+        "description": "The job's writer, the names used so far and the writer's habits.",
+        "operationId": "get_writer_api_v1_jobs__job_id__writer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriterResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Writer",
+        "tags": [
+          "review"
+        ]
+      },
+      "put": {
+        "description": "Save the job's writer.",
+        "operationId": "set_writer_api_v1_jobs__job_id__writer_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Writer",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/api/v1/library": {
       "get": {
         "description": "List every piece with its title, composer, first words, voices and tags.",
@@ -6600,6 +6961,28 @@
         "summary": "List Pieces",
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/v1/upload-options": {
+      "get": {
+        "description": "What the upload form can offer.",
+        "operationId": "get_upload_options_api_v1_upload_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Upload Options",
+        "tags": [
+          "jobs"
         ]
       }
     }

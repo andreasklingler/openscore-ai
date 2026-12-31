@@ -10,8 +10,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from http import HTTPStatus
-from typing import Literal, override
+from typing import Literal, assert_never, override
 
 from openai import APIConnectionError, APIError, APIStatusError, AsyncOpenAI, Omit, omit
 from openai.types.responses import (
@@ -20,11 +19,13 @@ from openai.types.responses import (
     ResponseInputParam,
     ResponseTextConfigParam,
 )
+from openai.types.responses.response_create_params import BackgroundOptions
 from openai.types.shared_params import Reasoning
 
 from app.core.config import AppSettings
 from app.llm.calls.client import (
     NO_TOKENS_USED,
+    CompletionWindow,
     LlmImage,
     LlmProvider,
     LlmRequest,
@@ -35,26 +36,18 @@ from app.llm.calls.client import (
 from app.llm.calls.errors import (
     LlmCallError,
     LlmNotConfiguredError,
-    LlmOutputTruncatedError,
-    LlmRefusalError,
-    LlmRequestRejectedError,
     TransientLlmError,
+)
+from app.llm.providers.openai_answers import (
+    finished_response,
+    llm_error_from_status_error,
+    llm_response_from_api_response,
 )
 
 logger = logging.getLogger(__name__)
 
 NO_SDK_RETRIES = 0
 SUCCESS_OUTCOME = "success"
-
-# OpenAI answers 429 with this marker when the account's quota or credits are used up: waiting
-# won't help. It comes as the error code, or as the error type with a more specific code such
-# as "credit_balance_exhausted" (seen on a prepaid account with no credits left).
-QUOTA_EXHAUSTED_MARKER = "insufficient_quota"
-
-# Statuses that may succeed when sent again; every other 4xx means the request itself is wrong.
-TRANSIENT_HTTP_STATUSES = frozenset(
-    {HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT, HTTPStatus.TOO_MANY_REQUESTS}
-)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -86,6 +79,8 @@ class OpenAiLlmClient:
     async def complete(self, *, request: LlmRequest) -> LlmResponse:
         """Send the request once and return the raw JSON output with its token usage.
 
+        With a completion window the call waits for the delayed answer, which can take hours.
+
         Raises:
             TransientLlmError: Timeout, connection error, server error or rate limit.
             LlmRefusalError: The model refused or the content filter stopped the output.
@@ -94,7 +89,10 @@ class OpenAiLlmClient:
         """
         started_at = time.monotonic()
         try:
-            api_response = await self._send_request(request=request)
+            sent_response = await self._send_request(request=request)
+            api_response = await finished_response(
+                sdk_client=self._sdk_client, response=sent_response
+            )
             llm_response = llm_response_from_api_response(api_response=api_response)
         except LlmCallError as error:
             self._log_call(
@@ -121,6 +119,8 @@ class OpenAiLlmClient:
         # A temperature of None is not sent at all; the SDK would send it as null.
         temperature = omit if request.temperature is None else request.temperature
         reasoning = api_reasoning_from_request(request=request)
+        window = request.completion_window
+        is_delayed = window is not None
         try:
             return await self._sdk_client.responses.create(
                 model=request.model,
@@ -131,7 +131,14 @@ class OpenAiLlmClient:
                 reasoning=reasoning,
                 max_output_tokens=request.max_output_tokens,
                 timeout=request.timeout_seconds,
+                # OpenAI keeps a background answer only for a short while when nothing is
+                # stored, so it may be gone after a long sleep of the PC. Storing would keep
+                # the sheet's picture at OpenAI for weeks: not done without the user's yes.
                 store=False,
+                background=True if is_delayed else omit,
+                background_options=api_background_options_from_window(window=window),
+                # The lower price only holds for standard processing.
+                service_tier="default" if is_delayed else omit,
             )
         except APIConnectionError as error:
             # Includes APITimeoutError. Nothing was charged.
@@ -238,6 +245,21 @@ def api_effort_from_reasoning_effort(
             return "high"
 
 
+def api_background_options_from_window(
+    *, window: CompletionWindow | None
+) -> BackgroundOptions | Omit:
+    """Say how long a delayed answer may take; nothing for an immediate one."""
+    match window:
+        case None:
+            return omit
+        case CompletionWindow.TWO_HOURS:
+            return {"completion_window": "2h"}
+        case CompletionWindow.EIGHT_HOURS:
+            return {"completion_window": "8h"}
+        case _:
+            assert_never(window)
+
+
 def api_text_config_from_request(*, request: LlmRequest) -> ResponseTextConfigParam:
     """Ask for JSON that strictly follows the request's output schema."""
     output_json_schema: dict[str, object] = dict(request.output_json_schema)
@@ -248,76 +270,3 @@ def api_text_config_from_request(*, request: LlmRequest) -> ResponseTextConfigPa
         "strict": True,
     }
     return {"format": json_schema_format}
-
-
-def llm_error_from_status_error(*, error: APIStatusError) -> LlmCallError:
-    """Map an HTTP error answer to a transient or a rejected-request error. Nothing was charged."""
-    status_code = error.status_code
-    is_server_error = status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
-    is_quota_exhausted_code = error.code == QUOTA_EXHAUSTED_MARKER
-    is_quota_exhausted_type = error.type == QUOTA_EXHAUSTED_MARKER
-    is_quota_exhausted = is_quota_exhausted_code or is_quota_exhausted_type
-    if is_quota_exhausted:
-        return LlmRequestRejectedError(
-            message="The OpenAI account's quota is used up.", usage=NO_TOKENS_USED
-        )
-    if is_server_error or status_code in TRANSIENT_HTTP_STATUSES:
-        return TransientLlmError(
-            message=f"OpenAI answered HTTP {status_code}; the call may succeed later.",
-            usage=NO_TOKENS_USED,
-        )
-    return LlmRequestRejectedError(
-        message=f"OpenAI rejected the request with HTTP {status_code}.",
-        usage=NO_TOKENS_USED,
-    )
-
-
-def token_usage_from_api_response(*, api_response: Response) -> LlmTokenUsage:
-    """Read the tokens the response used; zero when OpenAI reports none."""
-    if api_response.usage is None:
-        return NO_TOKENS_USED
-    return LlmTokenUsage(
-        input_tokens=api_response.usage.input_tokens,
-        output_tokens=api_response.usage.output_tokens,
-    )
-
-
-def refusal_text_from_api_response(*, api_response: Response) -> str | None:
-    """Return the model's refusal, if the output contains one."""
-    for output_item in api_response.output:
-        if output_item.type != "message":
-            continue
-        for content_part in output_item.content:
-            if content_part.type == "refusal":
-                return content_part.refusal
-    return None
-
-
-def llm_response_from_api_response(*, api_response: Response) -> LlmResponse:
-    """Turn a finished API response into an `LlmResponse`, or raise the matching error.
-
-    Raises:
-        LlmOutputTruncatedError: The output hit `max_output_tokens`.
-        LlmRefusalError: The model refused or the content filter stopped the output.
-        TransientLlmError: The response failed on OpenAI's side.
-    """
-    usage = token_usage_from_api_response(api_response=api_response)
-    incomplete_reason = (
-        api_response.incomplete_details.reason
-        if api_response.incomplete_details is not None
-        else None
-    )
-    if incomplete_reason == "max_output_tokens":
-        raise LlmOutputTruncatedError(
-            message="The output was cut off at the token limit.", usage=usage
-        )
-    if incomplete_reason == "content_filter":
-        raise LlmRefusalError(message="OpenAI's content filter stopped the output.", usage=usage)
-    if refusal_text_from_api_response(api_response=api_response) is not None:
-        # The refusal text is not put in the message: it may describe the sheet.
-        raise LlmRefusalError(message="The model refused to read the page.", usage=usage)
-    if api_response.status != "completed":
-        raise TransientLlmError(
-            message=f"OpenAI returned status {api_response.status}.", usage=usage
-        )
-    return LlmResponse(output_text=api_response.output_text, usage=usage)

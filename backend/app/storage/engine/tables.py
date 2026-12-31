@@ -20,6 +20,7 @@ from sqlalchemy import (
     Uuid,
     false,
     text,
+    true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -32,6 +33,7 @@ from app.domain.jobs.job import (
 )
 from app.domain.jobs.part_sheet import PartSheetCheckState, PartSheetState
 from app.domain.jobs.score_versions import ScoreChangeCause
+from app.domain.jobs.writer import WRITER_NAME_MAX_LENGTH
 from app.domain.review.model.records.decisions import DecisionKind
 
 SHA256_HEX_LENGTH = 64
@@ -125,6 +127,10 @@ class JobRow(TableBase):
     survey_key: Mapped[str | None] = mapped_column(Text, deferred=True)
     check_parts_first: Mapped[bool] = mapped_column(server_default=false(), deferred=True)
     last_source_number: Mapped[int] = mapped_column(server_default=text("1"), deferred=True)
+    writer: Mapped[str | None] = mapped_column(String(WRITER_NAME_MAX_LENGTH), deferred=True)
+    checks_writer_habits: Mapped[bool] = mapped_column(server_default=true(), deferred=True)
+    read_overnight: Mapped[bool] = mapped_column(server_default=false(), deferred=True)
+    overnight_recovery_count: Mapped[int] = mapped_column(server_default=text("0"), deferred=True)
 
 
 class PartSheetRow(TableBase):

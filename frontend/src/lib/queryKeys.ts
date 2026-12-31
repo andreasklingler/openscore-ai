@@ -2,6 +2,8 @@ import type { ScoreVersionOfJob } from '../api/review.ts'
 
 export const JOBS_QUERY_KEY = ['jobs'] as const
 
+export const LIBRARY_QUERY_KEY = ['library'] as const
+
 export function jobQueryKey(jobId: string) {
   return ['jobs', jobId] as const
 }
@@ -24,6 +26,20 @@ export function renderedScoreQueryKey({
   aiRevision,
 }: ScoreVersionOfJob & { aiRevision: string }) {
   return ['jobs', jobId, 'score', scoreVersion, aiRevision, 'svg'] as const
+}
+
+/** What the piece sounds like; every change of the score fetches it again. */
+export function playbackQueryKey({
+  jobId,
+  scoreVersion,
+  aiRevision,
+}: ScoreVersionOfJob & { aiRevision: string }) {
+  return ['jobs', jobId, 'score', scoreVersion, aiRevision, 'playback'] as const
+}
+
+/** The voices a practice track can be made for. */
+export function practiceVoicesQueryKey(jobId: string) {
+  return ['jobs', jobId, 'practice-voices'] as const
 }
 
 export function sheetMistakesQueryKey({ jobId, scoreVersion }: ScoreVersionOfJob) {

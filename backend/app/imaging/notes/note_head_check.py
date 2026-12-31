@@ -32,13 +32,10 @@ from app.domain.review.rule_checks.basics.descriptions import describe_pitch, de
 from app.domain.score.basics.duration import NoteValue
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.basics.provenance import BoundingBox, NoteReading
-from app.domain.score.basics.signatures import Clef, KeySignature
 from app.domain.score.instruments.staff_position import pitch_at_staff_position, staff_position
 from app.domain.score.model.events import Chord, Event, Note, notes_of_event
 from app.domain.score.model.score import Part, Score
-from app.domain.score.views.clef_in_force import measure_clefs
-from app.domain.score.views.effective_signatures import effective_signatures
-from app.domain.score.views.timed_events import TimedEvent, timed_events
+from app.domain.score.views.clef_in_force import NoteWithClef, notes_with_clefs
 from app.imaging.notes.ledger_lines import read_outside_note
 from app.imaging.notes.note_heads import PixelBox, measured_staff_position, staff_of_box
 from app.imaging.pixels.page_analysis import AnalyzedPage, PageSize
@@ -91,23 +88,6 @@ class NoteHeadCheckSettings:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _NoteToMeasure:
-    """A note with what measuring and describing it needs.
-
-    Attributes:
-        timed_note: The note, placed in time.
-        note: The same note, typed as `Note`.
-        clef: The clef in force on the note's staff.
-        key_signature: The key signature in force, if any.
-    """
-
-    timed_note: TimedEvent
-    note: Note
-    clef: Clef
-    key_signature: KeySignature | None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class NoteHeadPositionLayer:
     """Measures every note head on its page. Implements the `ReviewLayer` protocol.
 
@@ -145,8 +125,12 @@ class NoteHeadPositionLayer:
                     issues.append(issue)
         return tuple(issues)
 
-    def _issue_of_note(self, note_to_measure: _NoteToMeasure) -> ReviewIssue | None:
-        measured_position = self._measured_position(note_to_measure.note)
+    def _issue_of_note(self, note_to_measure: NoteWithClef) -> ReviewIssue | None:
+        note = note_to_measure.note
+        page = self.pages.get(note.provenance.page_number)
+        if page is None:
+            return None
+        measured_position = measured_position_on_page(note=note, page=page)
         if measured_position is None:
             return None
         read_position = staff_position(pitch=note_to_measure.note.pitch, clef=note_to_measure.clef)
@@ -165,21 +149,6 @@ class NoteHeadPositionLayer:
         return _note_head_issue(
             note_to_measure=note_to_measure, finding=finding, suggested_pitch=suggested_pitch
         )
-
-    def _measured_position(self, note: Note) -> float | None:
-        bounding_box = note.provenance.bounding_box
-        page = self.pages.get(note.provenance.page_number)
-        if page is None:
-            return None
-        box = pixel_box_on_page(bounding_box=bounding_box, page_size=page.size)
-        if note.duration.note_value not in HOLLOW_NOTE_VALUES:
-            outside_note = read_outside_note(ink=page.ink, staves=page.staves, box=box)
-            if outside_note is not None:
-                return outside_note.position
-        staff = staff_of_box(staves=page.staves, box=box)
-        if staff is None:
-            return None
-        return measured_staff_position(ink=page.ink, staff=staff, box=box)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -219,6 +188,19 @@ def finding_of_measurement(
     return NoteHeadFinding(is_unclear=False, suggested_position=nearest_position)
 
 
+def measured_position_on_page(*, note: Note, page: AnalyzedPage) -> float | None:
+    """The staff position of the head in the note's box, `None` if it cannot be measured."""
+    box = pixel_box_on_page(bounding_box=note.provenance.bounding_box, page_size=page.size)
+    if note.duration.note_value not in HOLLOW_NOTE_VALUES:
+        outside_note = read_outside_note(ink=page.ink, staves=page.staves, box=box)
+        if outside_note is not None:
+            return outside_note.position
+    staff = staff_of_box(staves=page.staves, box=box)
+    if staff is None:
+        return None
+    return measured_staff_position(ink=page.ink, staff=staff, box=box)
+
+
 def pixel_box_on_page(*, bounding_box: BoundingBox, page_size: PageSize) -> PixelBox:
     """Turn a box relative to the page (0 to 1) into pixels of the page image.
 
@@ -234,30 +216,14 @@ def pixel_box_on_page(*, bounding_box: BoundingBox, page_size: PageSize) -> Pixe
     )
 
 
-def _notes_to_measure(part: Part) -> Iterator[_NoteToMeasure]:
-    signatures_per_measure = effective_signatures(part)
-    for voice_line in timed_events(part):
-        for voice_in_measure in voice_line.measures:
-            signatures = signatures_per_measure[voice_in_measure.measure_index]
-            clefs = measure_clefs(
-                measure=part.measures[voice_in_measure.measure_index],
-                staff_number=voice_in_measure.staff_number,
-                starting_clef=signatures.clef_on_staff(voice_in_measure.staff_number),
-            )
-            for timed_event in voice_in_measure.events:
-                clef = clefs.clef_at(timed_event.position.offset)
-                if clef is None:
-                    continue
-                for note in _notes_with_their_own_box(timed_event.event):
-                    yield _NoteToMeasure(
-                        timed_note=timed_event,
-                        note=note,
-                        clef=clef,
-                        key_signature=signatures.key_signature,
-                    )
+def _notes_to_measure(part: Part) -> Iterator[NoteWithClef]:
+    for note_with_clef in notes_with_clefs(part):
+        own_box_notes = notes_with_their_own_box(note_with_clef.timed_note.event)
+        if note_with_clef.note in own_box_notes:
+            yield note_with_clef
 
 
-def _notes_with_their_own_box(event: Event) -> tuple[Note, ...]:
+def notes_with_their_own_box(event: Event) -> tuple[Note, ...]:
     """The notes of an event whose box can show one head.
 
     A chord note that shares its box with another note of the chord is left out: the box holds
@@ -271,7 +237,7 @@ def _notes_with_their_own_box(event: Event) -> tuple[Note, ...]:
 
 
 def _note_head_issue(
-    *, note_to_measure: _NoteToMeasure, finding: NoteHeadFinding, suggested_pitch: Pitch
+    *, note_to_measure: NoteWithClef, finding: NoteHeadFinding, suggested_pitch: Pitch
 ) -> ReviewIssue:
     note = note_to_measure.note
     read_pitch = describe_pitch(note.pitch)

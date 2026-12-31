@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { JobResponse } from '../../api/apiClient.ts'
 import { DeleteJob } from './DeleteJob.tsx'
 import { isJobDeletable } from './jobDeletion.ts'
@@ -11,6 +13,8 @@ import { StatusBadge } from './StatusBadge.tsx'
 
 type JobListItemProps = {
   job: JobResponse
+  /** Shown on top instead of the file name. */
+  heading?: ReactNode
 }
 
 /**
@@ -18,13 +22,13 @@ type JobListItemProps = {
  * its progress, its pages and the next actions (a link to the review screen, the downloads).
  * A job the worker is not busy with can be deleted.
  */
-export function JobListItem({ job }: JobListItemProps) {
+export function JobListItem({ job, heading }: JobListItemProps) {
   const aiCostText = describeAiCost(job)
   return (
     <li className={styles.card}>
       <div className={styles.header}>
         <div className={styles.title}>
-          <span className={styles.fileName}>{job.upload_file_name}</span>
+          {heading ?? <span className={styles.fileName}>{job.upload_file_name}</span>}
           <span className={styles.details}>{describeUploadDetails(job)}</span>
           <span className={styles.details}>{describePieceState(job)}</span>
         </div>
