@@ -27,6 +27,11 @@ CI fails when the two differ.
 [`StartPage`](../../frontend/src/app/StartPage.tsx) → [`UploadPage`](../../frontend/src/features/jobs/UploadPage.tsx):
 
 - [`UploadForm`](../../frontend/src/features/jobs/UploadForm.tsx) calls [`uploadPdf`](../../frontend/src/api/jobs.ts).
+- [`Library`](../../frontend/src/features/library/Library.tsx) is the list of pieces: a search over
+  title, composer, first words and file name, and filters for choir, instruments, tags and open
+  notes ([`filtersOfEntry`](../../frontend/src/features/library/pieceFilter.ts)). What a piece is
+  found by comes from `GET /api/v1/library`; the user changes it with
+  [`PieceLabelsForm`](../../frontend/src/features/library/PieceLabelsForm.tsx).
 - [`JobList`](../../frontend/src/features/jobs/JobList.tsx) uses
   [`useJobs`](../../frontend/src/features/jobs/useJobs.ts), which asks every 2 seconds while a
   job is in progress. There is no push from the server.
@@ -43,6 +48,17 @@ per page the suggested bars for the user to adapt; [`TakeScanOut`](../../fronten
 
 In the review, an issue that comes from a part sheet shows that sheet's page below the uploaded
 sheet's page ([`PartSheetPane`](../../frontend/src/features/review/PartSheetPane.tsx)).
+
+## Download
+
+`/jobs/<job id>/download` ([`DownloadPage`](../../frontend/src/features/share/DownloadPage.tsx)) is what
+the review screen's Download button opens. [`DownloadPanel`](../../frontend/src/features/share/DownloadPanel.tsx)
+has a tab for the score files ([`ExportLinks`](../../frontend/src/features/export/ExportLinks.tsx)) and one
+for the voice sheets ([`VoiceSheetsForm`](../../frontend/src/features/share/VoiceSheetsForm.tsx)). The sheets
+are plain links to the backend; the panel warns about chosen voices with places still to decide
+([doubtfulVoices.ts](../../frontend/src/features/share/doubtfulVoices.ts)). Above the tabs,
+[`TransposeCard`](../../frontend/src/features/share/TransposeCard.tsx) picks the transposition that
+every link below carries.
 
 ## Confirm page
 

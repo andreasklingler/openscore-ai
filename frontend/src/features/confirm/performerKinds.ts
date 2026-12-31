@@ -4,6 +4,7 @@ import type {
   LyricsLanguage,
   VoiceType,
 } from '../../api/readingChoice.ts'
+import { INSTRUMENT_LABELS } from '../../lib/instrumentLabels.ts'
 
 // Records keyed by the generated union types: a new backend value fails `tsc` until it has a label.
 
@@ -12,40 +13,6 @@ export const VOICE_LABELS: Record<VoiceType, string> = {
   alto: 'Alto',
   tenor: 'Tenor',
   bass: 'Bass',
-}
-
-export const INSTRUMENT_LABELS: Record<Instrument, string> = {
-  piccolo: 'Piccolo',
-  flute: 'Flute',
-  recorder: 'Recorder',
-  oboe: 'Oboe',
-  english_horn: 'English horn',
-  clarinet: 'Clarinet',
-  bass_clarinet: 'Bass clarinet',
-  bassoon: 'Bassoon',
-  contrabassoon: 'Contrabassoon',
-  saxophone: 'Saxophone',
-  horn: 'Horn',
-  trumpet: 'Trumpet',
-  flugelhorn: 'Flugelhorn',
-  trombone: 'Trombone',
-  euphonium: 'Euphonium',
-  tuba: 'Tuba',
-  timpani: 'Timpani',
-  percussion: 'Percussion',
-  harp: 'Harp',
-  guitar: 'Guitar',
-  piano: 'Piano',
-  harpsichord: 'Harpsichord',
-  organ: 'Organ',
-  harmonium: 'Harmonium',
-  celesta: 'Celesta',
-  accordion: 'Accordion',
-  violin: 'Violin',
-  viola: 'Viola',
-  cello: 'Cello',
-  double_bass: 'Double bass',
-  other: 'Other instrument',
 }
 
 export const INSTRUMENT_KEY_LABELS: Record<InstrumentKey, string> = {
