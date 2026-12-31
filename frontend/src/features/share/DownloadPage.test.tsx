@@ -90,7 +90,7 @@ describe('DownloadPage practice tracks', () => {
   it('asks for the sound in the chosen transposition', async () => {
     const lines = [{ part_id: 'P1', part_name: 'Soprano', voice_number: 1, notes: [] }]
     const body = { quarter_notes_per_minute: 60, lines, measures: [], measure_element_ids: [] }
-    const fakeFetch = stubFetchByPath({
+    const { fakeFetch } = stubFetchByPath({
       '/api/v1/jobs/1/playback': { status: 200, body },
       '/api/v1/jobs/1/playback?semitones=2': { status: 200, body },
     })
