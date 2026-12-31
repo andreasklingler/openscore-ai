@@ -4072,6 +4072,69 @@
         ],
         "title": "WordsRequest",
         "type": "object"
+      },
+      "WriterRequest": {
+        "additionalProperties": false,
+        "description": "Say whose handwriting a piece is in.",
+        "properties": {
+          "checks_habits": {
+            "title": "Checks Habits",
+            "type": "boolean"
+          },
+          "writer": {
+            "maxLength": 100,
+            "title": "Writer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "writer",
+          "checks_habits"
+        ],
+        "title": "WriterRequest",
+        "type": "object"
+      },
+      "WriterResponse": {
+        "description": "A job's writer and what is known about writers.",
+        "properties": {
+          "checks_habits": {
+            "title": "Checks Habits",
+            "type": "boolean"
+          },
+          "habits": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Habits",
+            "type": "array"
+          },
+          "known_writers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Known Writers",
+            "type": "array"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
+          }
+        },
+        "required": [
+          "writer",
+          "checks_habits",
+          "known_writers",
+          "habits"
+        ],
+        "title": "WriterResponse",
+        "type": "object"
       }
     }
   },
@@ -6768,6 +6831,95 @@
         "summary": "List Voices",
         "tags": [
           "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/writer": {
+      "get": {
+        "description": "The job's writer, the names used so far and the writer's habits.",
+        "operationId": "get_writer_api_v1_jobs__job_id__writer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriterResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Writer",
+        "tags": [
+          "review"
+        ]
+      },
+      "put": {
+        "description": "Save the job's writer.",
+        "operationId": "set_writer_api_v1_jobs__job_id__writer_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Writer",
+        "tags": [
+          "review"
         ]
       }
     },

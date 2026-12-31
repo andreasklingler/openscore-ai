@@ -15,6 +15,7 @@ import { pageHighlightOfIssue, scoreHighlightIdsOfIssue } from '../review/issueH
 import { RenderedScorePane } from '../review/RenderedScorePane.tsx'
 import { ReviewPane } from '../review/ReviewPane.tsx'
 import { useOtherChanges } from '../review/useOtherChanges.ts'
+import { WriterPanel } from '../writer/WriterPanel.tsx'
 import { DoubtsTab } from './DoubtsTab.tsx'
 import { ScoreHeader } from './ScoreHeader.tsx'
 import { SelectionChecks } from './SelectionChecks.tsx'
@@ -145,6 +146,7 @@ export function ReviewWorkspace({ job, reviewState }: ReviewWorkspaceProps) {
                 name: SCANS_TAB,
                 content: (
                   <>
+                    <WriterPanel jobId={job.id} />
                     <PartSheetPanel jobId={job.id} />
                     <UploadedSheet
                       jobId={job.id}
