@@ -62,3 +62,12 @@ def test_parts_stay_together_when_one_missed_a_time_signature() -> None:
     # The second part counts its first measure as 4/4; both parts wait for the longer one.
     assert playback.measures[1].start == Fraction(1)
     assert playback.lines[-1].notes[0].start == Fraction(1)
+
+
+def test_every_measure_names_the_notes_and_rests_written_in_it() -> None:
+    first = measure_of(index=0, events=(tied_note_of(element_id="P1-pg1-m1-v1-e1", pitch=G4),))
+    second = measure_of(index=1, events=(note_of(element_id="P1-pg1-m2-v1-e1", pitch=G4),))
+
+    playback = playback_of_score(score_of((first, second)), quarter_notes_per_minute=90)
+
+    assert playback.measure_element_ids == (("P1-pg1-m1-v1-e1",), ("P1-pg1-m2-v1-e1",))

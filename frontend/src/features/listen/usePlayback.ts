@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { Playback } from '../../api/playback.ts'
-import { type ListeningChoice, quarterNotesPerSecond, tonesOfPlayback } from './playbackTones.ts'
+import {
+  type ListeningChoice,
+  quarterNotesPerSecond,
+  type Stretch,
+  tonesOfPlayback,
+} from './playbackTones.ts'
 import { playTones, type TonePlayer } from './tonePlayer.ts'
 
-/** What is sounding now, and where in the piece it started. */
-type Sounding = {
+/** What is sounding now, and which stretch of the piece it is. */
+type Sounding = Stretch & {
   player: TonePlayer
   /** The playback it was started from, which an edit may have replaced since. */
   playback: Playback
-  fromQuarter: number
   speedPercent: number
 }
 
@@ -27,36 +31,35 @@ export function usePlayback(playback: Playback | undefined) {
   const [isPlaying, setIsPlaying] = useState(false)
   const soundingRef = useRef<Sounding | null>(null)
 
-  function stop(): void {
+  const stop = useCallback((): void => {
     soundingRef.current?.player.stop()
     soundingRef.current = null
     setIsPlaying(false)
-  }
+  }, [])
 
   function start({
     playback,
     choice,
-    fromQuarter,
+    stretch,
   }: {
     playback: Playback
     choice: ListeningChoice
-    fromQuarter: number
+    stretch: Stretch
   }): void {
     stop()
-    const tones = tonesOfPlayback({ playback, choice, fromQuarter })
+    const tones = tonesOfPlayback({ playback, choice, stretch })
     if (tones.length === 0) {
       return
     }
     const player = playTones({ tones, onEnded: stop })
-    soundingRef.current = { player, playback, fromQuarter, speedPercent: choice.speedPercent }
+    soundingRef.current = { ...stretch, player, playback, speedPercent: choice.speedPercent }
     setIsPlaying(true)
   }
 
-  function playOrStop(): void {
-    if (isPlaying) {
-      stop()
-    } else if (playback !== undefined) {
-      start({ playback, choice, fromQuarter: 0 })
+  /** Play a stretch of the piece as it is now. */
+  function play(stretch: Stretch): void {
+    if (playback !== undefined) {
+      start({ playback, choice, stretch })
     }
   }
 
@@ -65,12 +68,22 @@ export function usePlayback(playback: Playback | undefined) {
     const sounding = soundingRef.current
     if (sounding !== null) {
       const fromQuarter = reachedQuarter(sounding)
-      start({ playback: sounding.playback, choice: newChoice, fromQuarter })
+      const stretch = { fromQuarter, untilQuarter: sounding.untilQuarter }
+      start({ playback: sounding.playback, choice: newChoice, stretch })
     }
   }
+
+  /** What is sounding and how far it has come, or `null` in silence. */
+  const reachedPosition = useCallback(() => {
+    const sounding = soundingRef.current
+    if (sounding === null) {
+      return null
+    }
+    return { playback: sounding.playback, quarter: reachedQuarter(sounding) }
+  }, [])
 
   // Leaving the piece silences it.
   useEffect(() => () => soundingRef.current?.player.stop(), [])
 
-  return { choice, isPlaying, playOrStop, changeChoice }
+  return { choice, isPlaying, play, stop, changeChoice, reachedPosition }
 }

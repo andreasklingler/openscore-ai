@@ -52,8 +52,14 @@ class PlayedMeasure:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Playback:
-    """A piece as it is played."""
+    """A piece as it is played.
+
+    Attributes:
+        measure_element_ids: For each written measure, the notes and rests of every part in it,
+            so that a tied note or a rest can be found in its own measure.
+    """
 
     quarter_notes_per_minute: int
     lines: tuple[PlayedLine, ...]
     measures: tuple[PlayedMeasure, ...]
+    measure_element_ids: tuple[tuple[ElementId, ...], ...]

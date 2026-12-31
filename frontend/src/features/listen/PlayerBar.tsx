@@ -1,61 +1,29 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useContext, useState } from 'react'
 
-import type { JobResponse, ReviewStateResponse } from '../../api/apiClient.ts'
-import { fetchPlayback } from '../../api/playback.ts'
 import { Button } from '../../components/Button.tsx'
-import { playbackQueryKey } from '../../lib/queryKeys.ts'
+import { CurrentBarScan } from './CurrentBarScan.tsx'
 import { namedLines, presentLineKey } from './playbackTones.ts'
 import styles from './PlayerBar.module.css'
-import { usePlayback } from './usePlayback.ts'
-import { usePlayKey } from './usePlayKey.ts'
+import { PlayerContext } from './playerContext.ts'
 
 const SPEED_PERCENTS = [50, 60, 70, 80, 90, 100, 110, 125]
 const ALL_VOICES = ''
 
-type PlayerBarProps = {
-  job: JobResponse
-  reviewState: ReviewStateResponse
-}
-
-/** The player under the score, once the piece can be played. */
-export function PlayerBar({ job, reviewState }: PlayerBarProps) {
-  if (job.state !== 'ready_for_review') {
+/** The player under the score: play or stop, pick out one voice, change the speed. */
+export function PlayerBar() {
+  const player = useContext(PlayerContext)
+  const [showsScan, setShowsScan] = useState(false)
+  if (player === null) {
     return null
   }
-  return (
-    <PlayerControls
-      jobId={job.id}
-      scoreVersion={reviewState.score_version}
-      aiRevision={reviewState.ai_revision}
-    />
-  )
-}
-
-type PlayerControlsProps = {
-  jobId: string
-  scoreVersion: number
-  aiRevision: string
-}
-
-/** Play or stop the piece, pick out one voice and change the speed. */
-function PlayerControls({ jobId, scoreVersion, aiRevision }: PlayerControlsProps) {
-  // Loaded before the press, because a browser allows sound only straight from one.
-  const playbackQuery = useQuery({
-    queryKey: playbackQueryKey({ jobId, scoreVersion, aiRevision }),
-    queryFn: () => fetchPlayback(jobId),
-    // The sound of the last version stays playable while the new one loads.
-    placeholderData: keepPreviousData,
-  })
-  const { choice, isPlaying, playOrStop, changeChoice } = usePlayback(playbackQuery.data)
-  usePlayKey(playOrStop)
-  const playback = playbackQuery.data
+  const { playback, choice, isPlaying, playOrStop, changeChoice } = player
+  const canPlayOrStop = isPlaying || playback !== undefined
   const lines = playback === undefined ? [] : namedLines(playback)
   const loudLineKey =
     playback === undefined ? null : presentLineKey({ playback, loudLineKey: choice.loudLineKey })
-  const canPlayOrStop = isPlaying || playbackQuery.data !== undefined
 
   return (
-    <div className={styles.playerBar} role="group" aria-label="Listen">
+    <div className={styles.playerBar} role="group" aria-label="Listen" data-keeps-note-box>
       <Button variant="secondary" disabled={!canPlayOrStop} onClick={playOrStop}>
         {isPlaying ? 'Stop' : 'Play'}
       </Button>
@@ -94,9 +62,16 @@ function PlayerControls({ jobId, scoreVersion, aiRevision }: PlayerControlsProps
           ))}
         </select>
       </label>
-      {playbackQuery.isError && (
-        <span className={styles.problem}>The sound could not be loaded.</span>
-      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={showsScan}
+          onChange={(event) => setShowsScan(event.target.checked)}
+        />{' '}
+        Show the scan of the bar
+      </label>
+      {player.hasFailed && <span className={styles.problem}>The sound could not be loaded.</span>}
+      {showsScan && <CurrentBarScan player={player} />}
     </div>
   )
 }

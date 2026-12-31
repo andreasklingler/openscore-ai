@@ -30,7 +30,7 @@ export type NamedLine = {
   name: string
 }
 
-function lineKey(line: PlayedLine): string {
+export function lineKey(line: PlayedLine): string {
   return `${line.part_id}-${line.voice_number}`
 }
 
@@ -66,7 +66,7 @@ export function quarterNotesPerSecond({
   return (playback.quarter_notes_per_minute * (speedPercent / 100)) / SECONDS_PER_MINUTE
 }
 
-function frequencyOfMidiPitch(midiPitch: number): number {
+export function frequencyOfMidiPitch(midiPitch: number): number {
   return A4_HERTZ * 2 ** ((midiPitch - A4_MIDI_PITCH) / SEMITONES_PER_OCTAVE)
 }
 
@@ -75,29 +75,51 @@ function levelOfLine({ line, loudLineKey }: { line: PlayedLine; loudLineKey: str
   return isHeardInFull ? 1 : QUIET_LEVEL
 }
 
-/**
- * The tones still to be heard from `fromQuarter` on. A note already sounding there is heard
- * for the rest of its length.
- */
+/** A stretch of the piece, in quarter notes from its start. */
+export type Stretch = {
+  fromQuarter: number
+  /** `null` plays to the end. */
+  untilQuarter: number | null
+}
+
+function isHeardBetween({
+  note,
+  fromQuarter,
+  untilQuarter,
+}: {
+  note: { start: number; length: number }
+  fromQuarter: number
+  untilQuarter: number
+}): boolean {
+  const endsAfterTheStart = note.start + note.length > fromQuarter
+  const startsBeforeTheEnd = note.start < untilQuarter
+  return endsAfterTheStart && startsBeforeTheEnd
+}
+
+/** The tones of a stretch. A note sounding across one of its ends is heard only inside it. */
 export function tonesOfPlayback({
   playback,
   choice,
-  fromQuarter,
+  stretch,
 }: {
   playback: Playback
   choice: ListeningChoice
-  fromQuarter: number
+  stretch: Stretch
 }): Tone[] {
+  const { fromQuarter } = stretch
+  const untilQuarter = stretch.untilQuarter ?? Number.POSITIVE_INFINITY
   const perSecond = quarterNotesPerSecond({ playback, speedPercent: choice.speedPercent })
   const loudLineKey = presentLineKey({ playback, loudLineKey: choice.loudLineKey })
   const tones: Tone[] = []
   for (const line of playback.lines) {
     // Shared between the lines, so that more voices do not mean more noise.
     const lineGain = levelOfLine({ line, loudLineKey }) / playback.lines.length
-    const notesToBeHeard = line.notes.filter((note) => note.start + note.length > fromQuarter)
+    const notesToBeHeard = line.notes.filter((note) =>
+      isHeardBetween({ note, fromQuarter, untilQuarter }),
+    )
     for (const note of notesToBeHeard) {
       const start = Math.max(note.start, fromQuarter)
-      const end = note.start + note.length
+      const end = Math.min(note.start + note.length, untilQuarter)
       tones.push({
         startSeconds: (start - fromQuarter) / perSecond,
         lengthSeconds: (end - start) / perSecond,

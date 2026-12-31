@@ -1766,6 +1766,8 @@ export interface components {
         PlaybackResponse: {
             /** Lines */
             lines: components["schemas"]["PlayedLineResponse"][];
+            /** Measure Element Ids */
+            measure_element_ids: string[][];
             /** Measures */
             measures: components["schemas"]["PlayedMeasureResponse"][];
             /** Quarter Notes Per Minute */

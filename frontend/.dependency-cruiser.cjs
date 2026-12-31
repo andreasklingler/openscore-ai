@@ -26,7 +26,9 @@ const ALLOWED_AREAS = {
   'features/history/': ['api', 'components', 'lib'],
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
   // Playing the score.
-  'features/listen/': ['api', 'components', 'lib'],
+  'features/listen/': ['api', 'components', 'features/review', 'lib', 'listening'],
+  // What the drawn score and the note box know of the player, so that they need not import it.
+  'listening/': [],
   // The list of pieces with what each is found by; it shows the job cards.
   'features/library/': ['api', 'components', 'features/jobs', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
@@ -42,7 +44,7 @@ const ALLOWED_AREAS = {
     'features/review',
     'lib',
   ],
-  'features/review/': ['api', 'components', 'lib'],
+  'features/review/': ['api', 'components', 'features/export', 'lib', 'listening'],
   // Everything that can be downloaded from a piece.
   'features/share/': ['api', 'components', 'features/export', 'lib'],
   // Shared pieces, which know nothing about features.
@@ -58,7 +60,10 @@ module.exports = {
   allowed: [
     // Within one area.
     { from: { path: '^src/(features/[^/]+)/' }, to: { path: '^src/$1/' } },
-    { from: { path: '^src/(app|components|lib|api|testing)/' }, to: { path: '^src/$1/' } },
+    {
+      from: { path: '^src/(app|components|lib|listening|api|testing)/' },
+      to: { path: '^src/$1/' },
+    },
     // Tests may also use the test helpers.
     { from: { path: TEST_FILE }, to: { path: '^src/testing/' } },
     ...Object.entries(ALLOWED_AREAS)
@@ -87,7 +92,7 @@ module.exports = {
     {
       name: 'shared-areas-know-no-features',
       severity: 'error',
-      from: { path: '^src/(components|lib|api)/' },
+      from: { path: '^src/(components|lib|listening|api)/' },
       to: { path: '^src/features/' },
     },
   ],

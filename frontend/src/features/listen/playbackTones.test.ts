@@ -9,6 +9,7 @@ const HIGH_HALF = { element_ids: ['b'], start: 1, length: 2, midi_pitch: 81, vel
 const PLAYBACK: Playback = {
   quarter_notes_per_minute: 60,
   measures: [],
+  measure_element_ids: [],
   lines: [
     { part_id: 'P1', part_name: 'Soprano', voice_number: 1, notes: [A_QUARTER] },
     { part_id: 'P2', part_name: 'Alto', voice_number: 1, notes: [HIGH_HALF] },
@@ -20,7 +21,7 @@ describe('tonesOfPlayback', () => {
     const tones = tonesOfPlayback({
       playback: PLAYBACK,
       choice: { speedPercent: 50, loudLineKey: null },
-      fromQuarter: 0,
+      stretch: { fromQuarter: 0, untilQuarter: null },
     })
 
     expect(tones).toEqual([
@@ -33,7 +34,7 @@ describe('tonesOfPlayback', () => {
     const tones = tonesOfPlayback({
       playback: PLAYBACK,
       choice: { speedPercent: 100, loudLineKey: 'P2-1' },
-      fromQuarter: 0,
+      stretch: { fromQuarter: 0, untilQuarter: null },
     })
 
     expect(tones.map((tone) => tone.gain)).toEqual([0.125, 0.5])
@@ -43,7 +44,7 @@ describe('tonesOfPlayback', () => {
     const tones = tonesOfPlayback({
       playback: PLAYBACK,
       choice: { speedPercent: 100, loudLineKey: null },
-      fromQuarter: 2,
+      stretch: { fromQuarter: 2, untilQuarter: null },
     })
 
     expect(tones).toEqual([{ startSeconds: 0, lengthSeconds: 1, frequencyHertz: 880, gain: 0.5 }])

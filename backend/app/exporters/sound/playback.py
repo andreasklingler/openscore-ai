@@ -3,7 +3,9 @@
 from fractions import Fraction
 
 from app.domain.jobs.playback import Playback, PlayedLine, PlayedNote
+from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch, semitones_above_c0
+from app.domain.score.model.measure import Measure, notes_and_rests_of_measure
 from app.domain.score.model.score import Part, Score
 from app.domain.score.views.playback_order import (
     jump_marks_of_parts,
@@ -39,8 +41,23 @@ def playback_of_score(score: Score, *, quarter_notes_per_minute: int) -> Playbac
         lines.extend(part_lines)
     measures = played_measures(measure_lengths=measure_lengths, measure_order=measure_order)
     return Playback(
-        quarter_notes_per_minute=quarter_notes_per_minute, lines=tuple(lines), measures=measures
+        quarter_notes_per_minute=quarter_notes_per_minute,
+        lines=tuple(lines),
+        measures=measures,
+        measure_element_ids=_measure_element_ids(score.parts),
     )
+
+
+def _measure_element_ids(parts: tuple[Part, ...]) -> tuple[tuple[ElementId, ...], ...]:
+    measures_side_by_side = zip(*(part.measures for part in parts), strict=True)
+    return tuple(_element_ids_of(measures) for measures in measures_side_by_side)
+
+
+def _element_ids_of(measures: tuple[Measure, ...]) -> tuple[ElementId, ...]:
+    element_ids: list[ElementId] = []
+    for measure in measures:
+        element_ids.extend(element.element_id for element in notes_and_rests_of_measure(measure))
+    return tuple(element_ids)
 
 
 def _played_lines_of(
