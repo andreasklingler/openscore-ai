@@ -1,6 +1,6 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { DownloadPage } from './DownloadPage.tsx'
 import { stubFetchByPath } from '../../testing/fakeFetch.ts'
@@ -87,6 +87,32 @@ describe('DownloadPage transposing', () => {
 })
 
 describe('DownloadPage practice tracks', () => {
+  it('asks for the sound in the chosen transposition', async () => {
+    const lines = [{ part_id: 'P1', part_name: 'Soprano', voice_number: 1, notes: [] }]
+    const body = { quarter_notes_per_minute: 60, lines, measures: [], measure_element_ids: [] }
+    const fakeFetch = stubFetchByPath({
+      '/api/v1/jobs/1/playback': { status: 200, body },
+      '/api/v1/jobs/1/playback?semitones=2': { status: 200, body },
+    })
+    vi.stubGlobal(
+      'Worker',
+      class extends EventTarget {
+        postMessage(): void {}
+        terminate(): void {}
+      },
+    )
+    renderWithQueryClient(<DownloadPage jobId="1" />)
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Whole piece' }), '2')
+    await userEvent.click(screen.getByRole('button', { name: 'Practice tracks' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Make practice tracks' }))
+
+    await waitFor(() => {
+      const requestedUrls = fakeFetch.mock.calls.map(([request]) => request.url)
+      expect(requestedUrls).toContainEqual(expect.stringContaining('/playback?semitones=2'))
+    })
+  })
+
   it('offers a track for every voice of the piece', async () => {
     const lines = [{ part_id: 'P1', part_name: 'Soprano', voice_number: 1, notes: [] }]
     stubFetchByPath({

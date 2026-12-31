@@ -9,6 +9,7 @@ export type PlayedLine = components['schemas']['PlayedLineResponse']
 
 /** What sounds when in the current score of a job, moved up or down by `semitones`. */
 export async function fetchPlayback(jobId: string, semitones = 0): Promise<Playback> {
+  // Nothing is added to the address for an unmoved piece.
   const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}/playback', {
     params: { path: { job_id: jobId }, query: semitones === 0 ? {} : { semitones } },
   })
