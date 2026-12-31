@@ -1,4 +1,5 @@
-import { ExportLinks } from '../export/ExportLinks.tsx'
+import { ButtonLink } from '../../components/ButtonLink.tsx'
+import { downloadPathOfJob } from '../../lib/downloadPath.ts'
 import { describeMissingPages } from './missingPages.ts'
 import styles from './ScoreDownload.module.css'
 
@@ -7,14 +8,16 @@ type ScoreDownloadProps = {
   failedPageNumbers: readonly number[]
 }
 
-/** Download the score as it is now. */
+/** The way to everything that can be downloaded, with a word on pages the score still lacks. */
 export function ScoreDownload({ jobId, failedPageNumbers }: ScoreDownloadProps) {
   return (
     <section className={styles.download} aria-label="Download">
       {failedPageNumbers.length > 0 && (
         <p className={styles.warning}>{describeMissingPages(failedPageNumbers)}</p>
       )}
-      <ExportLinks jobId={jobId} />
+      <ButtonLink variant="secondary" isMainAction href={downloadPathOfJob(jobId)}>
+        Download
+      </ButtonLink>
     </section>
   )
 }

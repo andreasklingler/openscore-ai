@@ -47,11 +47,12 @@ from app.exporters.musicxml.title_credits import (
     TitleCredit,
     printed_title_credits_of_score,
     title_credits_of_score,
+    voice_sheet_credits_of_score,
 )
 from app.exporters.notation.music21_overfull_bars import bars_kept_as_read
 from app.exporters.sound.midi_settings import MidiSettings
 from app.exporters.sound.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
-from app.exporters.sound.sounding_notes import SoundingNote
+from app.exporters.sound.sounding_notes import SoundingNote, shared_measure_lengths
 
 UNKNOWN_TEXT = ""
 """Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""
@@ -122,6 +123,25 @@ def musicxml_for_engraving_from_score(
     return _musicxml_with_content(score=score, content=content)
 
 
+def musicxml_for_voice_sheet_from_score(*, score: Score, voice_name: str) -> bytes:
+    """Write the MusicXML a voice sheet is engraved from: all black, headed by the voice name.
+
+    Args:
+        score: The score of the sheet.
+        voice_name: The voice or voices on it.
+
+    Returns:
+        The MusicXML file, UTF-8 encoded.
+
+    Raises:
+        ElementIdsNotWrittenError: If an element id did not make it into the file exactly once.
+    """
+    content = _NotationContent(
+        title_credits=voice_sheet_credits_of_score(score=score, voice_name=voice_name)
+    )
+    return _musicxml_with_content(score=score, content=content)
+
+
 def _musicxml_with_content(*, score: Score, content: _NotationContent) -> bytes:
     """Write the score as MusicXML with these texts above the music and these marks."""
     music21_score = _music21_score_with_metadata(score)
@@ -159,8 +179,12 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     measure_order = playback_order(
         repeat_marks_of_parts(score.parts), jump_marks=jump_marks_of_parts(score.parts)
     )
+    measure_lengths = shared_measure_lengths(score.parts)
     for part in score.parts:
-        for midi_track in midi_tracks_of_part(part, measure_order=measure_order):
+        midi_tracks = midi_tracks_of_part(
+            part, measure_order=measure_order, measure_lengths=measure_lengths
+        )
+        for midi_track in midi_tracks:
             playback_part = _playback_part(midi_track=midi_track, settings=settings)
             music21_score.insert(0, playback_part)
     midi_file = music21ObjectToMidiFile(music21_score)

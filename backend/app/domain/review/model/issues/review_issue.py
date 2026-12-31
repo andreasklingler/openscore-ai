@@ -35,7 +35,7 @@ class IssueLevel(StrEnum):
     SCORE = "score"
 
 
-PITCH_DOUBT_CHECK_NAMES = frozenset({"low_confidence", "note_head_position"})
+PITCH_DOUBT_CHECK_NAMES = frozenset({"low_confidence", "note_head_position", "writer_habit"})
 """The checks that only say a note was hard to read, not that it breaks a rule."""
 
 BROKEN_WORDS_CHECK_NAME = "broken_words"

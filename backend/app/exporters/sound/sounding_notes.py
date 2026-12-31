@@ -5,14 +5,15 @@ earlier measures end by their time signature (4/4 where none is printed), so par
 time signatures line up by measure index even where a measure was read with too few notes.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
+from app.domain.jobs.playback import PlayedMeasure
 from app.domain.score.basics.element_id import ElementId
 from app.domain.score.basics.pitch import Pitch
 from app.domain.score.instruments.transposition import Transposition, concert_pitch
-from app.domain.score.model.events import notes_and_rests_of_event, notes_of_event
+from app.domain.score.model.events import Note, notes_and_rests_of_event, notes_of_event
 from app.domain.score.model.score import Part
 from app.domain.score.views.effective_signatures import effective_signatures
 from app.domain.score.views.timed_events import TimedVoiceLine, timed_events
@@ -45,11 +46,13 @@ class SoundingNote:
         start: When the note starts, in whole notes from the start of the score.
         length: How long it sounds, in whole notes. Tied notes add up.
         velocity: How loud it starts, as a MIDI velocity.
+        element_ids: The written notes that sound as this one, in playing order.
     """
 
     pitch: Pitch
     start: Fraction
     length: Fraction
+    element_ids: tuple[ElementId, ...]
     velocity: int = UNMARKED_VELOCITY
 
 
@@ -67,6 +70,14 @@ class SoundingVoiceLine:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _PlacedMeasure:
+    """One playing of a measure, and whether playing jumps to it from somewhere else."""
+
+    playing: PlayedMeasure
+    is_jumped_to: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PartTiming:
     """What placing one part's notes in time needs to know about the whole part."""
 
@@ -75,23 +86,8 @@ class _PartTiming:
     loudness: Loudness
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _PlayedMeasure:
-    """One playing of a measure.
-
-    Attributes:
-        measure_index: The written measure.
-        start: When this playing starts, in whole notes from the start.
-        is_jumped_to: Whether the measure before in playing is not the measure written before.
-    """
-
-    measure_index: int
-    start: Fraction
-    is_jumped_to: bool
-
-
 def sounding_voice_lines(
-    part: Part, *, measure_order: tuple[int, ...] = ()
+    part: Part, *, measure_order: tuple[int, ...] = (), measure_lengths: tuple[Fraction, ...] = ()
 ) -> tuple[SoundingVoiceLine, ...]:
     """Return the sounding notes of every voice line of a part.
 
@@ -99,6 +95,8 @@ def sounding_voice_lines(
         part: The part to read.
         measure_order: The measure indexes in the order they are played, empty for the
             written order.
+        measure_lengths: How long each measure is played, shared by all parts of a score
+            (`shared_measure_lengths`); empty for the part's own time signatures.
 
     Returns:
         One entry per voice line, ordered by voice number. Rests leave gaps between notes.
@@ -114,10 +112,12 @@ def sounding_voice_lines(
         tie_marks=tie_marks_of_part(part),
         loudness=loudness_of_part(part=part, part_times=part_times),
     )
-    played_measures = _played_measures(part=part, measure_order=measure_order)
+    placed_measures = _placed_measures(
+        measure_lengths=measure_lengths or _measure_lengths(part), measure_order=measure_order
+    )
     written_voice_lines = (
         _sounding_voice_line(
-            voice_line=voice_line, part_timing=part_timing, played_measures=played_measures
+            voice_line=voice_line, part_timing=part_timing, placed_measures=placed_measures
         )
         for voice_line in voice_lines
     )
@@ -138,22 +138,44 @@ def _at_concert_pitch(
     return replace(voice_line, notes=notes)
 
 
-def _played_measures(*, part: Part, measure_order: tuple[int, ...]) -> tuple[_PlayedMeasure, ...]:
-    """Place the measures one after the other in the order they are played."""
-    order = measure_order or tuple(range(len(part.measures)))
-    measure_lengths = _measure_lengths(part)
-    played_measures: list[_PlayedMeasure] = []
-    played_start = SCORE_START
-    previous_index: int | None = None
+def shared_measure_lengths(parts: Sequence[Part]) -> tuple[Fraction, ...]:
+    """A measure is played as long as the longest any part has it, so all parts stay together.
+
+    Parts differ where a time signature was read in one part and missed in another.
+    """
+    lengths_of_parts = (_measure_lengths(part) for part in parts)
+    return tuple(max(lengths) for lengths in zip(*lengths_of_parts, strict=True))
+
+
+def played_measures(
+    *, measure_lengths: tuple[Fraction, ...], measure_order: tuple[int, ...]
+) -> tuple[PlayedMeasure, ...]:
+    """Place the measures one after the other in the order they are played.
+
+    Args:
+        measure_lengths: The length of every written measure, in whole notes.
+        measure_order: The measure indexes as played, empty for the written order.
+    """
+    order = measure_order or tuple(range(len(measure_lengths)))
+    playings: list[PlayedMeasure] = []
+    start = SCORE_START
     for measure_index in order:
-        is_jumped_to = previous_index is not None and measure_index != previous_index + 1
-        played_measure = _PlayedMeasure(
-            measure_index=measure_index, start=played_start, is_jumped_to=is_jumped_to
-        )
-        played_measures.append(played_measure)
-        played_start += measure_lengths[measure_index]
-        previous_index = measure_index
-    return tuple(played_measures)
+        length = measure_lengths[measure_index]
+        playings.append(PlayedMeasure(measure_index=measure_index, start=start, length=length))
+        start += length
+    return tuple(playings)
+
+
+def _placed_measures(
+    *, measure_lengths: tuple[Fraction, ...], measure_order: tuple[int, ...]
+) -> tuple[_PlacedMeasure, ...]:
+    placed: list[_PlacedMeasure] = []
+    next_written_index = 0
+    for playing in played_measures(measure_lengths=measure_lengths, measure_order=measure_order):
+        is_jumped_to = playing.measure_index != next_written_index
+        placed.append(_PlacedMeasure(playing=playing, is_jumped_to=is_jumped_to))
+        next_written_index = playing.measure_index + 1
+    return tuple(placed)
 
 
 def _element_spans(
@@ -205,23 +227,23 @@ def _sounding_voice_line(
     *,
     voice_line: TimedVoiceLine,
     part_timing: _PartTiming,
-    played_measures: tuple[_PlayedMeasure, ...],
+    placed_measures: tuple[_PlacedMeasure, ...],
 ) -> SoundingVoiceLine:
     voice_by_measure = {voice.measure_index: voice for voice in voice_line.measures}
     notes: list[SoundingNote] = []
     # Where in `notes` the notes are that the event before ties into the current one. Tracked
     # here, not read off the times: after an overfull measure a note ends too late.
     open_ties: list[int] = []
-    for played_measure in played_measures:
+    for placed_measure in placed_measures:
         # A tie does not lead across a jump.
-        if played_measure.is_jumped_to:
+        if placed_measure.is_jumped_to:
             open_ties = []
-        voice_in_measure = voice_by_measure.get(played_measure.measure_index)
+        voice_in_measure = voice_by_measure.get(placed_measure.playing.measure_index)
         if voice_in_measure is None:
             continue
         for timed_event in voice_in_measure.events:
             position = timed_event.position
-            start = played_measure.start + position.offset
+            start = placed_measure.playing.start + position.offset
             written_start = (
                 part_timing.measure_start_times[position.measure_index] + position.offset
             )
@@ -235,18 +257,28 @@ def _sounding_voice_line(
                     )
                 if index is None:
                     index = len(notes)
-                    sounding_note = SoundingNote(
-                        pitch=note.pitch,
-                        start=start,
-                        length=timed_event.length,
-                        velocity=part_timing.loudness.velocity_at(written_start),
-                    )
-                    notes.append(sounding_note)
+                    span = TimeSpan(start=start, end=start + timed_event.length)
+                    velocity = part_timing.loudness.velocity_at(written_start)
+                    notes.append(_struck_note(note=note, span=span, velocity=velocity))
                 else:
-                    _extend_note(notes=notes, index=index, end=start + timed_event.length)
+                    tied_end = start + timed_event.length
+                    notes[index] = _extended_note(
+                        note=notes[index], end=tied_end, element_id=note.element_id
+                    )
                 if tie_mark in _MARKS_OF_TIED_FROM_NOTES:
                     open_ties.append(index)
     return SoundingVoiceLine(voice_number=voice_line.voice_number, notes=tuple(notes))
+
+
+def _struck_note(*, note: Note, span: TimeSpan, velocity: int) -> SoundingNote:
+    """A written note that sounds anew, not tied into by the note before."""
+    return SoundingNote(
+        pitch=note.pitch,
+        start=span.start,
+        length=span.end - span.start,
+        velocity=velocity,
+        element_ids=(note.element_id,),
+    )
 
 
 def _take_tie_source(
@@ -263,7 +295,7 @@ def _take_tie_source(
     return index
 
 
-def _extend_note(*, notes: list[SoundingNote], index: int, end: Fraction) -> None:
-    """Let a note sound until `end`, because a tie leads from it into the current note."""
-    tied_note = notes[index]
-    notes[index] = replace(tied_note, length=end - tied_note.start)
+def _extended_note(*, note: SoundingNote, end: Fraction, element_id: ElementId) -> SoundingNote:
+    """The note sounding until `end`, because a tie leads from it into the note `element_id`."""
+    element_ids = (*note.element_ids, element_id)
+    return replace(note, length=end - note.start, element_ids=element_ids)

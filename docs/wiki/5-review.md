@@ -60,6 +60,7 @@ length for now.
 |---|---|
 | Rule checks | [`RuleCheckLayer`](../../backend/app/domain/review/rule_checks/layer/rule_check_layer.py) |
 | Note head position on the page image | [`NoteHeadPositionLayer`](../../backend/app/imaging/notes/note_head_check.py) |
+| Unmeasurable notes that fit the writer's habits | [`WriterHabitLayer`](../../backend/app/imaging/notes/writer_habit_check.py) |
 | Differences to confirmed part sheets | [`PartSheetComparisonLayer`](../../backend/app/domain/part_sheets/reviewing/review_layer.py) |
 | Notes a step off their twin passage | [`find_twin_passage_issues`](../../backend/app/domain/review/comparisons/twin_check.py) |
 | Failed pages, guessed parts, unused survey | [page_issues.py](../../backend/app/domain/review/corrections/automatic/page_issues.py) |
@@ -69,7 +70,7 @@ A bar of the score without any words takes those of the matched sheet, in the re
 score and in the export; this is not stored. Where both have words and they differ, it is an issue
 like any other. The review lists the filled bars, one entry per sheet, under "Handled automatically".
 
-All three layers follow the [`ReviewLayer`](../../backend/app/domain/review/model/issues/review_layer.py)
+The layers follow the [`ReviewLayer`](../../backend/app/domain/review/model/issues/review_layer.py)
 protocol, so a later AI review can be added the same way. Comparing part sheets runs in a worker
 thread. It offers a fix only if every voice of the bar still fits it afterwards
 ([fix_safety.py](../../backend/app/domain/part_sheets/reviewing/fix_safety.py)). Sheet and score need not

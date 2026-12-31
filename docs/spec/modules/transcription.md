@@ -53,6 +53,7 @@ classDiagram
         output_json_schema
         max_output_tokens
         timeout_seconds
+        completion_window
     }
     class LlmImage {
         media_type
@@ -77,6 +78,10 @@ classDiagram
     }
 ```
 
+- A `completion_window` of 2 or 8 hours asks for a delayed, cheaper answer
+  (OpenAI background mode), for reading overnight
+  (agreed by Andreas, 2026-12-30). The request is sent once and asked for until
+  it is there. None is the default: an answer at once.
 - `LlmClient` is a protocol: `async complete(request) -> LlmResponse`, plus
   its `provider`. One attempt, no retries inside (the OpenAI SDK's own retries
   are off).

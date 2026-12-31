@@ -88,3 +88,8 @@
 .firstWords {
   font-style: italic;
 }
+
+.problem {
+  color: var(--color-bad);
+  font-size: var(--text-sm);
+}

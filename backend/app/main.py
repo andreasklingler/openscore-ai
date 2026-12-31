@@ -15,20 +15,24 @@ from app.api.review.history import create_history_router
 from app.api.review.note_marks import create_note_marks_router
 from app.api.review.notes import create_note_corrections_router, create_note_places_router
 from app.api.review.review import create_review_router
+from app.api.review.writer import create_writer_router
 from app.api.shared.error_responses import register_error_handlers
 from app.api.shared.unexpected_error_middleware import UnexpectedErrorMiddleware
 from app.api.uploads.export import create_export_router
 from app.api.uploads.jobs import create_jobs_router
 from app.api.uploads.library import create_library_router
 from app.api.uploads.part_sheets import create_part_sheets_router
+from app.api.uploads.playback import create_playback_router
 from app.api.uploads.reading_choice import create_reading_choice_router
 from app.api.uploads.scan_placement import create_scan_placement_router
+from app.api.uploads.voice_sheets import create_voice_sheet_router
 from app.core.config import AppSettings, load_settings
 from app.core.logging_setup import configure_logging
 from app.exporters.sound.midi_settings import midi_settings_from_app_settings
 from app.llm.providers.unconfigured_client import create_llm_client_or_stand_in
 from app.services.checking.check_settings import review_check_settings_from_app_settings
 from app.services.export.export_service import ExportService
+from app.services.export.voice_sheet_service import VoiceSheetService
 from app.services.jobs.job_service import JobService
 from app.services.library.library_service import LibraryService
 from app.services.part_sheets.part_sheet_service import PartSheetService
@@ -41,6 +45,7 @@ from app.services.review.selection_checks import (
     SelectionCheckDependencies,
     SelectionCheckService,
 )
+from app.services.review.writer_habits import WriterService
 from app.services.survey.reading_choice_service import ReadingChoiceService
 from app.storage.engine.database import create_database_engine, create_session_factory
 from app.storage.engine.file_store import FileStore
@@ -81,6 +86,9 @@ def create_app(*, settings: AppSettings) -> FastAPI:
     )
     _include_score_routes(application=application, services=services)
     application.include_router(create_export_router(services.export_service))
+    application.include_router(create_playback_router(services.export_service))
+    voice_sheet_service = VoiceSheetService(export_service=services.export_service)
+    application.include_router(create_voice_sheet_router(voice_sheet_service))
     application.include_router(
         create_reading_choice_router(
             reading_choice_service=services.reading_choice_service,
@@ -94,6 +102,7 @@ def create_app(*, settings: AppSettings) -> FastAPI:
 def _include_score_routes(*, application: FastAPI, services: "AppServices") -> None:
     """The routes that read and change the score itself."""
     application.include_router(create_note_places_router(services.review_service))
+    application.include_router(create_writer_router(writer_service=services.writer_service))
     application.include_router(create_note_corrections_router(services.note_correction_service))
     application.include_router(create_chord_notes_router(services.note_correction_service))
     application.include_router(create_note_marks_router(services.note_correction_service))
@@ -128,6 +137,7 @@ class AppServices:
         reading_choice_service: The confirm step before a sheet is read.
         selection_check_service: Checks the user starts on selected bars.
         proposal_service: What the user does with their proposals.
+        writer_service: Whose handwriting a piece is in.
     """
 
     job_service: JobService
@@ -141,6 +151,7 @@ class AppServices:
     reading_choice_service: ReadingChoiceService
     selection_check_service: SelectionCheckService
     proposal_service: ProposalService
+    writer_service: WriterService
 
 
 def create_services(*, settings: AppSettings) -> AppServices:
@@ -183,6 +194,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
             )
         ),
         proposal_service=ProposalService(session_factory=session_factory),
+        writer_service=WriterService(session_factory=session_factory),
     )
 
 

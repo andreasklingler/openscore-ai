@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from app.domain.jobs.content_hash import ContentHash
 from app.domain.jobs.job import JobId
+from app.domain.learning.misreads import MisreadKind
 from app.domain.part_sheets.reviewing.issue_builder import ConfirmedPartSheet
 from app.domain.parts.model.part_assignment import StaffPosition, SurveyNotice
 from app.domain.review.ai_solving.resolutions import Resolution
@@ -38,6 +39,8 @@ class CheckInputs:
     survey_notice: SurveyNotice | None
     part_sheets: tuple[ConfirmedPartSheet, ...]
     resolutions: tuple[Resolution, ...]
+    writer_habits: frozenset[MisreadKind] = frozenset()
+    """What the piece's writer is often misread on; empty without a writer."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

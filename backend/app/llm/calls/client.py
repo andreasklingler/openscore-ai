@@ -38,6 +38,13 @@ class ReasoningEffort(StrEnum):
     HIGH = "high"
 
 
+class CompletionWindow(StrEnum):
+    """How long the provider may take over a delayed answer, which costs less than one at once."""
+
+    TWO_HOURS = "2h"
+    EIGHT_HOURS = "8h"
+
+
 class ImageMediaType(StrEnum):
     """Image formats that can be sent to a provider."""
 
@@ -109,6 +116,8 @@ class LlmRequest:
     timeout_seconds: float
     # None leaves the effort out of the call, so the model's default applies.
     reasoning_effort: ReasoningEffort | None = None
+    # None asks for the answer at once; else it may come this much later, for less money.
+    completion_window: CompletionWindow | None = None
     # Text sent beside the image, for stages whose question is more than the image.
     input_text: str | None = field(default=None, repr=False)
 

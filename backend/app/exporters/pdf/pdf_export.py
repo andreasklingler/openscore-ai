@@ -6,10 +6,19 @@ as ready-made packages, and Typst brings the text font, so no system library or 
 """
 
 import threading
+from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from importlib.resources import files
 
 import typst
 import verovio
+
+from app.domain.score.basics.element_id import ElementId
+from app.exporters.pdf.page_turns import (
+    layout_of_svg_pages,
+    layout_with_calm_turns,
+    musicxml_with_breaks,
+)
 
 # Verovio counts in tenths of a millimetre, so this is an A4 page.
 A4_ENGRAVING_OPTIONS: dict[str, str | int | bool] = {
@@ -20,6 +29,8 @@ A4_ENGRAVING_OPTIONS: dict[str, str | int | bool] = {
     # A system taller than the page, e.g. with very many parts, is drawn smaller, not cut off.
     "shrinkToFit": True,
 }
+# Break systems and pages only where the file says so.
+ENCODED_BREAKS_OPTIONS = {**A4_ENGRAVING_OPTIONS, "breaks": "encoded"}
 # Verovio's music font. It loads it on its own only in the thread that imported the package.
 VEROVIO_DATA_DIRECTORY = str(files("verovio") / "data")
 # Typst recognises the main file of a mapping by this name.
@@ -51,14 +62,40 @@ def pdf_from_musicxml(musicxml: bytes) -> bytes:
     return _pdf_from_svg_pages(svg_pages)
 
 
-def _engrave_svg_pages(musicxml: bytes) -> tuple[str, ...]:
+def pdf_with_calm_turns_from_musicxml(
+    *, musicxml: bytes, calm_ids: AbstractSet[ElementId]
+) -> bytes:
+    """Engrave a MusicXML score as a PDF whose pages turn at a rest where possible.
+
+    Args:
+        musicxml: The score as uncompressed MusicXML, with our measure ids.
+        calm_ids: The measures a new page may start with.
+
+    Returns:
+        The PDF file's bytes.
+
+    Raises:
+        PdfEngravingError: If Verovio cannot read the MusicXML.
+    """
+    svg_pages = _engrave_svg_pages(musicxml)
+    layout = layout_of_svg_pages(svg_pages)
+    calm_layout = layout_with_calm_turns(layout=layout, calm_ids=calm_ids)
+    if calm_layout != layout:
+        calm_musicxml = musicxml_with_breaks(musicxml=musicxml, layout=calm_layout)
+        svg_pages = _engrave_svg_pages(calm_musicxml, options=ENCODED_BREAKS_OPTIONS)
+    return _pdf_from_svg_pages(svg_pages)
+
+
+def _engrave_svg_pages(
+    musicxml: bytes, *, options: Mapping[str, str | int | bool] = A4_ENGRAVING_OPTIONS
+) -> tuple[str, ...]:
     """Draw the score with Verovio, one SVG document per page."""
     with _VEROVIO_LOCK:
         # Verovio's log could repeat texts of the sheet, which must not reach our logs.
         verovio.enableLog(verovio.LOG_OFF)
         toolkit = verovio.toolkit()
         toolkit.setResourcePath(VEROVIO_DATA_DIRECTORY)
-        toolkit.setOptions(A4_ENGRAVING_OPTIONS)
+        toolkit.setOptions(dict(options))
         is_loaded = toolkit.loadData(musicxml.decode("utf-8"))
         if not is_loaded:
             raise PdfEngravingError("Verovio could not read the MusicXML of the score.")
