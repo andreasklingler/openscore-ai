@@ -187,6 +187,27 @@ class ReadingChoiceRow(TableBase):
     stored_choice_json: Mapped[str] = mapped_column(Text)
 
 
+class PieceLabelRow(TableBase):
+    """A row of `piece_labels`: the texts the user wrote over those of a job's score."""
+
+    __tablename__ = "piece_labels"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    title: Mapped[str | None] = mapped_column(Text)
+    composer: Mapped[str | None] = mapped_column(Text)
+    first_words: Mapped[str | None] = mapped_column(Text)
+
+
+class PieceTagRow(TableBase):
+    """A row of `piece_tags`: one of the user's tags on a piece, at its place in the list."""
+
+    __tablename__ = "piece_tags"
+
+    job_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("jobs.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True)
+    tag: Mapped[str] = mapped_column(Text)
+
+
 class PageRow(TableBase):
     """A row of `pages`, see `app.domain.jobs.job.JobPage`. Unique per job and page number.
 

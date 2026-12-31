@@ -2,6 +2,8 @@ import type { ScoreVersionOfJob } from '../api/review.ts'
 
 export const JOBS_QUERY_KEY = ['jobs'] as const
 
+export const LIBRARY_QUERY_KEY = ['library'] as const
+
 export function jobQueryKey(jobId: string) {
   return ['jobs', jobId] as const
 }
@@ -64,4 +66,12 @@ export function partSheetsQueryKey(jobId: string) {
 
 export function scanPlacementsQueryKey(jobId: string) {
   return ['scanPlacement', jobId] as const
+}
+
+export function voicesQueryKey(jobId: string) {
+  return ['jobs', jobId, 'voices'] as const
+}
+
+export function transpositionQueryKey({ jobId, semitones }: { jobId: string; semitones: number }) {
+  return ['jobs', jobId, 'transposition', semitones] as const
 }

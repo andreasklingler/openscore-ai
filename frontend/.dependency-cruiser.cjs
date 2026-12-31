@@ -7,11 +7,20 @@ const ALLOWED_AREAS = {
   // `main.tsx` starts the app.
   'main\\.tsx$': ['api', 'app', 'styles'],
   // Puts the pages together.
-  'app/': ['api', 'components', 'features/confirm', 'features/jobs', 'features/piece', 'lib'],
+  'app/': [
+    'api',
+    'components',
+    'features/confirm',
+    'features/jobs',
+    'features/library',
+    'features/piece',
+    'features/share',
+    'lib',
+  ],
   // One folder per screen or task. A feature uses another one only if listed here.
   // Checks the user starts on selected bars; their proposals read like history entries.
   'features/checks/': ['api', 'components', 'features/history', 'lib'],
-  'features/confirm/': ['api', 'components'],
+  'features/confirm/': ['api', 'components', 'lib'],
   'features/export/': ['api', 'components'],
   // The history of a score's changes, shown beside it.
   'features/history/': ['api', 'components', 'lib'],
@@ -22,6 +31,8 @@ const ALLOWED_AREAS = {
   'listening/': [],
   // Practice tracks use the listening sound.
   'features/practice/': ['api', 'components', 'features/listen', 'lib'],
+  // The list of pieces with what each is found by; it shows the job cards.
+  'features/library/': ['api', 'components', 'features/jobs', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
   'features/scanPlacement/': ['api', 'components', 'lib'],
   // The screen of one piece: its score with the panel beside it.
@@ -36,6 +47,8 @@ const ALLOWED_AREAS = {
     'lib',
   ],
   'features/review/': ['api', 'components', 'features/export', 'lib', 'listening'],
+  // Everything that can be downloaded from a piece.
+  'features/share/': ['api', 'components', 'features/export', 'lib'],
   // Shared pieces, which know nothing about features.
   'components/': [],
   'lib/': ['api'],
