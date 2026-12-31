@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.jobs.job import (
@@ -292,12 +292,10 @@ class JobRepository:
         return _job_from_row(claimed_row)
 
     def recover_interrupted_jobs(self, *, interrupted_states: frozenset[JobState]) -> JobRecovery:
-        """Restart every job a crash left in one of `interrupted_states`, up to the limit.
+        """Restart every job a crash left in one of `interrupted_states`, up to its limit.
 
-        Run when the worker starts, when any running job was interrupted. It goes back to
-        `uploaded` (an overnight reading to waiting) and its recovery count goes up, until it
-        reaches its limit and fails, so a job that crashes the worker does not loop forever.
-        `interrupted_states` are among `preparing`, `surveying` and `transcribing`.
+        Run when the worker starts: each recovery is counted, and a job at its limit fails, so
+        one that crashes the worker does not loop. An overnight reading goes back to waiting.
         """
         _require_running_states(interrupted_states)
         # First: the two steps below would otherwise take these rows too.
@@ -317,11 +315,11 @@ class JobRepository:
                 JobRow.state == JobState.TRANSCRIBING,
                 JobRow.read_overnight,
                 JobRow.id.in_(select(ReadingChoiceRow.job_id)),
-                JobRow.recovery_count < MAXIMUM_OVERNIGHT_READ_RECOVERIES,
+                JobRow.overnight_recovery_count < MAXIMUM_OVERNIGHT_READ_RECOVERIES,
             )
             .values(
                 state=JobState.AWAITING_CHOICE,
-                recovery_count=JobRow.recovery_count + 1,
+                overnight_recovery_count=JobRow.overnight_recovery_count + 1,
                 updated_at=self._clock(),
             )
             .returning(JobRow)
@@ -336,7 +334,10 @@ class JobRepository:
             update(JobRow)
             .where(
                 JobRow.state.in_(interrupted_states),
-                JobRow.recovery_count >= MAXIMUM_JOB_RECOVERIES,
+                or_(
+                    JobRow.recovery_count >= MAXIMUM_JOB_RECOVERIES,
+                    JobRow.overnight_recovery_count >= MAXIMUM_OVERNIGHT_READ_RECOVERIES,
+                ),
             )
             .values(
                 state=JobState.FAILED,

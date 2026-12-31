@@ -130,6 +130,7 @@ class JobRow(TableBase):
     writer: Mapped[str | None] = mapped_column(String(WRITER_NAME_MAX_LENGTH), deferred=True)
     checks_writer_habits: Mapped[bool] = mapped_column(server_default=true(), deferred=True)
     read_overnight: Mapped[bool] = mapped_column(server_default=false(), deferred=True)
+    overnight_recovery_count: Mapped[int] = mapped_column(server_default=text("0"), deferred=True)
 
 
 class PartSheetRow(TableBase):
