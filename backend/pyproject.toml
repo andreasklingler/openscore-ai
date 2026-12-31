@@ -146,7 +146,7 @@ layers = [
     "comparison | part_sheets | placement",
     "proposals",
     "history",
-    "assembly | review",
+    "assembly | library | review",
     "parts",
     "sheet",
     "jobs",
@@ -227,6 +227,7 @@ name = "Layers of app.domain.score"
 type = "layers"
 containers = ["app.domain.score"]
 layers = [
+    "derived",
     "views",
     "model",
     "instruments | marks",
@@ -299,7 +300,7 @@ layers = [
     "part_sheets",
     "review",
     "checking",
-    "export | jobs | survey",
+    "export | jobs | library | survey",
     "common | reading",
 ]
 exhaustive = true
@@ -319,7 +320,7 @@ name = "Layers of app.storage"
 type = "layers"
 containers = ["app.storage"]
 layers = [
-    "repositories",
+    "labels | repositories",
     "engine | formats",
 ]
 exhaustive = true
