@@ -50,7 +50,7 @@ the image hashes, which would make stored AI results miss and cost new calls.
 
 | Table | Holds |
 |---|---|
-| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker), whether to check the parts first, whether to read overnight, the coloured note count at the last check |
+| `jobs` | id, upload file name, PDF hash, `JobState`, `JobFailureReason`, page count, tokens used, recovery count, created and updated times, the sheet's [part assignment](layout.md#part-assignment) as JSON, the key of its [stored survey](survey.md#in-the-worker), whether to check the parts first, whether to read overnight and its overnight recovery count, the coloured note count at the last check |
 | `pages` | job id, page number (unique together), image hash, `PageStatus`, `PageFailureReason`, retry recovery count, [page layout](layout.md#stored-layout) as JSON (empty until stored) |
 | `job_ai_usage` | job id, model (unique together), input tokens, output tokens, see [reading cost](#reading-cost) |
 | `stored_transcriptions` | cache key (unique), AI output JSON text, schema version, provenance |
@@ -182,8 +182,8 @@ flowchart TD
     `internal_error` at the recovery limit of a job.
   - **Recovery limit.** Each recovery of a `preparing`, `surveying` or `transcribing` job
     raises `jobs.recovery_count`; a job that would be recovered a third time
-    fails with `internal_error` instead (a confirmed overnight reading only after
-    ten, see above). Each recovery of a retried page raises
+    fails with `internal_error` instead. A cut off confirmed overnight reading is
+    counted in `jobs.overnight_recovery_count` instead, with a limit of ten. Each recovery of a retried page raises
     that page's retry recovery count; at the third, the page goes back to
     `failed` with `worker_crashed` and the job returns to `ready_for_review`,
     keeping its score and decisions. Queueing a new retry of the page resets
