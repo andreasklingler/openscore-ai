@@ -14,6 +14,7 @@ const ALLOWED_AREAS = {
     'features/jobs',
     'features/library',
     'features/piece',
+    'features/share',
     'lib',
   ],
   // One folder per screen or task. A feature uses another one only if listed here.
@@ -38,7 +39,9 @@ const ALLOWED_AREAS = {
     'features/review',
     'lib',
   ],
-  'features/review/': ['api', 'components', 'features/export', 'lib'],
+  'features/review/': ['api', 'components', 'lib'],
+  // Everything that can be downloaded from a piece.
+  'features/share/': ['api', 'components', 'features/export', 'lib'],
   // Shared pieces, which know nothing about features.
   'components/': [],
   'lib/': ['api'],

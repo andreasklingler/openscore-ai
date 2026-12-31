@@ -11,6 +11,7 @@ from types import MappingProxyType
 
 from app.domain.score.basics.instrument import Instrument
 from app.domain.score.basics.pitch import Pitch, Step
+from app.domain.score.instruments.transposition import Transposition
 from app.domain.score.instruments.voice_type import VoiceRange
 from app.domain.shared.validation import InvalidDomainValueError
 
@@ -28,6 +29,13 @@ MAY_BE_WRITTEN_TRANSPOSED = frozenset(
     }
 )
 """Instruments whose written notes can lie far from what sounds, such as brass in treble clef."""
+
+
+def may_sound_otherwise(
+    *, instrument: Instrument | None, transposition: Transposition | None
+) -> bool:
+    """Whether a part may be written transposed, and nothing says by how much."""
+    return transposition is None and instrument in MAY_BE_WRITTEN_TRANSPOSED
 
 
 def _range(*, lowest: str, highest: str) -> VoiceRange:

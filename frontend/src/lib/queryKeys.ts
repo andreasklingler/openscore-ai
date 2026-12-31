@@ -53,3 +53,11 @@ export function partSheetsQueryKey(jobId: string) {
 export function scanPlacementsQueryKey(jobId: string) {
   return ['scanPlacement', jobId] as const
 }
+
+export function voicesQueryKey(jobId: string) {
+  return ['jobs', jobId, 'voices'] as const
+}
+
+export function transpositionQueryKey({ jobId, semitones }: { jobId: string; semitones: number }) {
+  return ['jobs', jobId, 'transposition', semitones] as const
+}
