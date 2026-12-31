@@ -51,8 +51,10 @@ Routes of uploads: jobs, their confirm step, part sheets and downloads.
 | [library.py](../../backend/app/api/uploads/library.py) | Library routes: list the pieces, and change what a piece is called and tagged. |
 | [options.py](../../backend/app/api/uploads/options.py) | The route that says what an upload can ask for. |
 | [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further scans for a job, list, match and remove them. |
+| [playback.py](../../backend/app/api/uploads/playback.py) | Playback route: what a job's score sounds like, for listening in the browser. |
 | [scan_placement.py](../../backend/app/api/uploads/scan_placement.py) | Routes that put an added scan into the score and take it out again. |
 | [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
+| [voice_sheets.py](../../backend/app/api/uploads/voice_sheets.py) | Voice sheet routes: a job's voices, and their sheets to look at or download. |
 
 ## [app/api/shared](../../backend/app/api/shared)
 
@@ -129,6 +131,7 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 | [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a job can be downloaded in, and the names of those files. |
 | [job.py](../../backend/app/domain/jobs/job.py) | Jobs and their pages: the states they go through and what is stored about them. |
 | [part_sheet.py](../../backend/app/domain/jobs/part_sheet.py) | Part sheets: further PDFs of a job, each one singer's or instrument's music. |
+| [playback.py](../../backend/app/domain/jobs/playback.py) | What a score sounds like: its notes in time, voice line by voice line, and the bars played. |
 | [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every change, such as a fix or an added scan, saves a new one. |
 | [stored_surveys.py](../../backend/app/domain/jobs/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
 | [stored_transcriptions.py](../../backend/app/domain/jobs/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
@@ -453,6 +456,21 @@ Checks of the piece's layout: signatures, jumps, rehearsal marks and spanners.
 
 The score model: our own typed model of a piece of music, from `Score` down to `Note`.
 
+## [app/domain/score/derived](../../backend/app/domain/score/derived)
+
+Scores made from the stored score for printing and playing, such as a sheet per voice.
+
+| Module | What it does |
+|---|---|
+| [calm_turns.py](../../backend/app/domain/score/derived/calm_turns.py) | Where a player has a free hand to turn the page. |
+| [instrument_part.py](../../backend/app/domain/score/derived/instrument_part.py) | One part written for another instrument: it sounds the same, with that instrument's notes. |
+| [long_rests.py](../../backend/app/domain/score/derived/long_rests.py) | Runs of rest bars that a voice sheet prints as one bar with their number. |
+| [moved_part.py](../../backend/app/domain/score/derived/moved_part.py) | A part with every note and key signature moved by one interval. |
+| [range_warnings.py](../../backend/app/domain/score/derived/range_warnings.py) | Whether a voice or instrument can still sing or play its notes. |
+| [tempo_words.py](../../backend/app/domain/score/derived/tempo_words.py) | Which words over the music set the speed, and so concern every player. |
+| [transposed_score.py](../../backend/app/domain/score/derived/transposed_score.py) | The whole piece, moved up or down. |
+| [voice_sheet_score.py](../../backend/app/domain/score/derived/voice_sheet_score.py) | The score of one voice sheet: the chosen parts, with the signs that concern everyone. |
+
 ## [app/domain/score/basics](../../backend/app/domain/score/basics)
 
 The smallest musical values: pitch, duration, signatures, ids and where they were read.
@@ -607,6 +625,7 @@ Writing a score as a MusicXML or MIDI file.
 | Module | What it does |
 |---|---|
 | [element_id_check.py](../../backend/app/exporters/musicxml/element_id_check.py) | Check that a written MusicXML file carries every element id exactly once. |
+| [multiple_rests.py](../../backend/app/exporters/musicxml/multiple_rests.py) | Print runs of rest bars as one bar with their number. |
 | [music21_export.py](../../backend/app/exporters/musicxml/music21_export.py) | Write a `Score` as MusicXML or MIDI with music21. |
 | [music21_notes.py](../../backend/app/exporters/musicxml/music21_notes.py) | The music21 objects of one part: its measures, notes, rests and chords. |
 | [part_rewrite.py](../../backend/app/exporters/musicxml/part_rewrite.py) | Write a changed score into the MusicXML file of an earlier version, part by part. |
@@ -632,6 +651,7 @@ Engraving a score as a PDF.
 
 | Module | What it does |
 |---|---|
+| [page_turns.py](../../backend/app/exporters/pdf/page_turns.py) | Choose where the pages of an engraved score break, so that a page can be turned at a rest. |
 | [pdf_export.py](../../backend/app/exporters/pdf/pdf_export.py) | PDF export: a MusicXML score engraved on A4 pages. |
 
 ## [app/exporters/sound](../../backend/app/exporters/sound)
@@ -644,6 +664,7 @@ How a score sounds: MIDI tracks, note timing and loudness.
 | [loudness.py](../../backend/app/exporters/sound/loudness.py) | How loud a part plays at each moment, from its dynamics and hairpins, as MIDI velocities. |
 | [midi_settings.py](../../backend/app/exporters/sound/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
 | [midi_tracks.py](../../backend/app/exporters/sound/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
+| [playback.py](../../backend/app/exporters/sound/playback.py) | The piece as the app plays it, by the same rules as the MIDI export. |
 | [signatures_for_export.py](../../backend/app/exporters/sound/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
 | [sounding_notes.py](../../backend/app/exporters/sound/sounding_notes.py) | The notes of a part as they sound: concert pitch, start and length in time, ties joined. |
 | [tie_marks.py](../../backend/app/exporters/sound/tie_marks.py) | Where each tie starts and stops, as files write ties. |
@@ -854,6 +875,8 @@ Downloading a job's score as a file.
 | Module | What it does |
 |---|---|
 | [export_service.py](../../backend/app/services/export/export_service.py) | Export use case of the API: a job's score as a MusicXML, MIDI or PDF file to download. |
+| [voice_sheet_service.py](../../backend/app/services/export/voice_sheet_service.py) | The voice sheet use case of the API: list a job's voices and print their sheets. |
+| [voice_sheets.py](../../backend/app/services/export/voice_sheets.py) | A sheet for every singer or player: which parts go on which sheet, and each sheet's PDF. |
 
 ## [app/services/jobs](../../backend/app/services/jobs)
 

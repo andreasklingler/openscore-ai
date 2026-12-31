@@ -17,7 +17,7 @@ from app.domain.review.rule_checks.basics.settings import RuleCheckSettings
 from app.domain.score.basics.signatures import Clef
 from app.domain.score.instruments.instrument_ranges import (
     INSTRUMENT_RANGES,
-    MAY_BE_WRITTEN_TRANSPOSED,
+    may_sound_otherwise,
 )
 from app.domain.score.instruments.staff_position import (
     TOP_LINE_POSITION,
@@ -225,7 +225,9 @@ def _instrument_range_findings(*, note: Note, part: Part) -> tuple[str, ...]:
         part without an instrument that has one, or whose transposition may be unknown.
     """
     instrument = part.instrument
-    if instrument is None or _may_sound_otherwise(part):
+    if instrument is None or may_sound_otherwise(
+        instrument=instrument, transposition=part.transposition
+    ):
         return ()
     instrument_range = INSTRUMENT_RANGES.get(instrument)
     if instrument_range is None:
@@ -245,11 +247,6 @@ def _instrument_range_findings(*, note: Note, part: Part) -> tuple[str, ...]:
     if part.transposition is not None:
         finding = f"sounds as {describe_pitch(sounding)}, which {finding}"
     return (finding,)
-
-
-def _may_sound_otherwise(part: Part) -> bool:
-    """Whether the part may be written transposed, and nothing says by how much."""
-    return part.transposition is None and part.instrument in MAY_BE_WRITTEN_TRANSPOSED
 
 
 def _out_of_range_issue(*, note_on_staff: _NoteOnStaff, findings: tuple[str, ...]) -> ReviewIssue:

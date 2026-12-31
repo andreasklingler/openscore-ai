@@ -1,4 +1,9 @@
-import { apiClient, type ExportFormat, type JobResponse } from './apiClient.ts'
+import {
+  apiClient,
+  type ExportFormat,
+  type JobResponse,
+  type TranspositionResponse,
+} from './apiClient.ts'
 import { apiRequestErrorFromResponseBody } from './apiRequestError.ts'
 
 /** List every job with the status of its pages, newest first. */
@@ -62,13 +67,34 @@ export async function deleteJob(jobId: string): Promise<void> {
 export type JobExport = {
   jobId: string
   exportFormat: ExportFormat
+  /** How far up (positive) or down the piece is moved in the file; 0 as on the sheet. */
+  semitones: number
 }
 
 /**
  * Where the browser downloads a job's score as a file, for a plain link: the backend names the
  * file after the upload, so the browser saves it without loading it into the page.
  */
-export function exportFileUrl({ jobId, exportFormat }: JobExport): string {
-  const encodedJobId = encodeURIComponent(jobId)
-  return `/api/v1/jobs/${encodedJobId}/export/${exportFormat}`
+export function exportFileUrl({ jobId, exportFormat, semitones }: JobExport): string {
+  const path = `/api/v1/jobs/${encodeURIComponent(jobId)}/export/${exportFormat}`
+  return semitones === 0 ? path : `${path}?semitones=${semitones}`
+}
+
+export type TranspositionRequest = {
+  jobId: string
+  semitones: number
+}
+
+/** The keys and range warnings of a piece moved up or down. */
+export async function fetchTransposition({
+  jobId,
+  semitones,
+}: TranspositionRequest): Promise<TranspositionResponse> {
+  const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}/transposition', {
+    params: { path: { job_id: jobId }, query: { semitones } },
+  })
+  if (error !== undefined) {
+    throw apiRequestErrorFromResponseBody(error)
+  }
+  return data
 }
