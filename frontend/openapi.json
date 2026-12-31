@@ -748,6 +748,26 @@
         "title": "Instrument",
         "type": "string"
       },
+      "InstrumentChoice": {
+        "description": "The instruments a part can be rewritten for.",
+        "enum": [
+          "flute",
+          "oboe",
+          "clarinet_in_b_flat",
+          "alto_saxophone",
+          "tenor_saxophone",
+          "horn_in_f",
+          "trumpet_in_b_flat",
+          "trombone",
+          "bassoon",
+          "violin",
+          "viola",
+          "cello",
+          "double_bass"
+        ],
+        "title": "InstrumentChoice",
+        "type": "string"
+      },
       "InstrumentKey": {
         "description": "The key an instrument is in: the note that sounds when it reads a C.",
         "enum": [
@@ -986,6 +1006,23 @@
           "key_fifths"
         ],
         "title": "KeySignatureRequest",
+        "type": "object"
+      },
+      "LibraryResponse": {
+        "description": "All pieces, newest first.",
+        "properties": {
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/PieceResponse"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pieces"
+        ],
+        "title": "LibraryResponse",
         "type": "object"
       },
       "LyricsLanguage": {
@@ -1819,6 +1856,120 @@
         ],
         "title": "PerformerKind",
         "type": "string"
+      },
+      "PieceLabelsRequest": {
+        "additionalProperties": false,
+        "description": "What the user wrote about a piece. An empty text goes back to what the sheet says.",
+        "properties": {
+          "composer": {
+            "maxLength": 200,
+            "title": "Composer",
+            "type": "string"
+          },
+          "first_words": {
+            "maxLength": 200,
+            "title": "First Words",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 30,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "composer",
+          "first_words",
+          "tags"
+        ],
+        "title": "PieceLabelsRequest",
+        "type": "object"
+      },
+      "PieceResponse": {
+        "description": "A piece of the library; a text is null where neither the sheet nor the user gives it.",
+        "properties": {
+          "composer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer"
+          },
+          "first_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Words"
+          },
+          "instruments": {
+            "items": {
+              "$ref": "#/components/schemas/Instrument"
+            },
+            "title": "Instruments",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "voice_types": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceType"
+            },
+            "title": "Voice Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "title",
+          "composer",
+          "first_words",
+          "voice_types",
+          "instruments",
+          "tags"
+        ],
+        "title": "PieceResponse",
+        "type": "object"
       },
       "PitchModel": {
         "additionalProperties": false,
@@ -3076,6 +3227,33 @@
         "title": "TimeSignatureRequest",
         "type": "object"
       },
+      "TranspositionResponse": {
+        "description": "What moving the piece up or down would give.\n\nAttributes:\n    key_before: Sharps (positive) or flats of the key the piece starts in.\n    key_after: The same after the move.\n    warnings: The voices that would leave their usual range, one sentence each.",
+        "properties": {
+          "key_after": {
+            "title": "Key After",
+            "type": "integer"
+          },
+          "key_before": {
+            "title": "Key Before",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key_before",
+          "key_after",
+          "warnings"
+        ],
+        "title": "TranspositionResponse",
+        "type": "object"
+      },
       "TupletModel": {
         "additionalProperties": false,
         "description": "How many notes are played in the time of how many.",
@@ -3660,6 +3838,42 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VoiceResponse": {
+        "description": "A part of the score that can get its own sheet.\n\nAttributes:\n    part_id: The part's id.\n    name: The voice's name.\n    can_change_instrument: Whether the voice can be written for another instrument: it is on\n        one staff and it is known how it sounds.\n    shares_staff_with: The id of the voice written on the same staff, or null.",
+        "properties": {
+          "can_change_instrument": {
+            "title": "Can Change Instrument",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "part_id": {
+            "title": "Part Id",
+            "type": "string"
+          },
+          "shares_staff_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares Staff With"
+          }
+        },
+        "required": [
+          "part_id",
+          "name",
+          "shares_staff_with",
+          "can_change_instrument"
+        ],
+        "title": "VoiceResponse",
+        "type": "object"
+      },
       "VoiceType": {
         "description": "The four choir voice types.",
         "enum": [
@@ -4187,7 +4401,7 @@
     },
     "/api/v1/jobs/{job_id}/export/{export_format}": {
       "get": {
-        "description": "Download the job's last score version as MusicXML, MIDI or PDF.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.\nOpen issues are exported as transcribed; downloading changes nothing.",
+        "description": "Download the job's last score version as MusicXML, MIDI or PDF.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.\nOpen issues are exported as transcribed; downloading changes nothing. With `semitones`\nthe piece is moved up or down in the file.",
         "operationId": "export_job_api_v1_jobs__job_id__export__export_format__get",
         "parameters": [
           {
@@ -4206,6 +4420,18 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ExportFormat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
             }
           }
         ],
@@ -5573,6 +5799,60 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/piece-labels": {
+      "put": {
+        "description": "Change a piece's title, composer, first words and tags.",
+        "operationId": "save_piece_labels_api_v1_jobs__job_id__piece_labels_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceLabelsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Piece Labels",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/proposals/accept": {
       "post": {
         "description": "Change the score as proposed; each bar is then the user's own correction.",
@@ -5945,6 +6225,381 @@
         "summary": "Get Survey",
         "tags": [
           "reading choice"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/transposition": {
+      "get": {
+        "description": "Say what moving the piece would give: the key and the voices that leave their range.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.",
+        "operationId": "show_transposition_api_v1_jobs__job_id__transposition_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": true,
+            "schema": {
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranspositionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show Transposition",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/voice-sheets": {
+      "get": {
+        "description": "Download one PDF for each asked-for voice, together in a ZIP file.\n\nWith `instrument_part_id` and `instrument`, that voice also gets a sheet written for the\ninstrument.",
+        "operationId": "download_voice_sheets_api_v1_jobs__job_id__voice_sheets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "part_id",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "title": "Part Id",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "combine_long_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Combine Long Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "turn_pages_at_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Turn Pages At Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "put_shared_staff_on_one_sheet",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Put Shared Staff On One Sheet",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument_part_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument Part Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstrumentChoice"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Voice Sheets",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/voice-sheets/{part_id}": {
+      "get": {
+        "description": "Show one voice's sheet in the browser.",
+        "operationId": "show_voice_sheet_api_v1_jobs__job_id__voice_sheets__part_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part_id",
+            "required": true,
+            "schema": {
+              "title": "Part Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "combine_long_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Combine Long Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "turn_pages_at_rests",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Turn Pages At Rests",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "put_shared_staff_on_one_sheet",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Put Shared Staff On One Sheet",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument_part_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument Part Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/InstrumentChoice"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Instrument"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show Voice Sheet",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/voices": {
+      "get": {
+        "description": "List the voices of the job's score, in score order.\n\nAnswers 409 `job_state_conflict` unless the job is `ready_for_review`.",
+        "operationId": "list_voices_api_v1_jobs__job_id__voices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VoiceResponse"
+                  },
+                  "title": "Response List Voices Api V1 Jobs  Job Id  Voices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Voices",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/v1/library": {
+      "get": {
+        "description": "List every piece with its title, composer, first words, voices and tags.",
+        "operationId": "list_pieces_api_v1_library_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pieces",
+        "tags": [
+          "library"
         ]
       }
     }

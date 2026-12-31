@@ -45,6 +45,7 @@ services do.
 | `part_sheets`, `part_sheet_pages` | further PDFs of a job, their page images and what was read from them | [`PartSheetRepository`](../../backend/app/storage/repositories/part_sheet_repository.py) |
 | `reading_choices` | the confirmed choice | [`ReadingChoiceRepository`](../../backend/app/storage/repositories/reading_choice_repository.py) |
 | `score_versions` | every version of a score | [`ScoreVersionRepository`](../../backend/app/storage/repositories/score_version_repository.py) |
+| `piece_labels`, `piece_tags` | the titles, composers, first words and tags the user wrote for a piece | [`PieceLabelRepository`](../../backend/app/storage/labels/piece_label_repository.py) |
 | `review_decisions` | decisions and accepted edits | [`ReviewDecisionRepository`](../../backend/app/storage/repositories/review_decision_repository.py) |
 | `job_ai_resolutions` | what the AI settled, from the first reading and from part sheets | [`AiResolutionRepository`](../../backend/app/storage/repositories/ai_resolution_repository.py) |
 | `score_proposals` | changes proposed by checks the user started, and the answers | [`ProposalRepository`](../../backend/app/storage/repositories/proposal_repository.py) |
