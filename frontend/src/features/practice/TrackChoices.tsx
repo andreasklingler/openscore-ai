@@ -12,15 +12,16 @@ const DEFAULT_CHOICE: TrackChoice = { mix: 'loud', speedPercent: 100, hasCountIn
 
 type TrackChoicesProps = {
   jobId: string
+  semitones: number
   voices: readonly NamedLine[]
 }
 
 /** Tick the voices, choose the sound and make the tracks. */
-export function TrackChoices({ jobId, voices }: TrackChoicesProps) {
+export function TrackChoices({ jobId, semitones, voices }: TrackChoicesProps) {
   // Kept as what the user unticked, so that a voice is ticked until then.
   const [leftOutKeys, setLeftOutKeys] = useState<readonly string[]>([])
   const [choice, setChoice] = useState(DEFAULT_CHOICE)
-  const tracks = usePracticeTracks(jobId)
+  const tracks = usePracticeTracks({ jobId, semitones })
   const voiceKeys = voices.map((voice) => voice.key).filter(isChosen)
 
   function isChosen(voiceKey: string): boolean {

@@ -85,3 +85,20 @@ describe('DownloadPage transposing', () => {
     )
   })
 })
+
+describe('DownloadPage practice tracks', () => {
+  it('offers a track for every voice of the piece', async () => {
+    const lines = [{ part_id: 'P1', part_name: 'Soprano', voice_number: 1, notes: [] }]
+    stubFetchByPath({
+      '/api/v1/jobs/1/playback': {
+        status: 200,
+        body: { quarter_notes_per_minute: 60, lines, measures: [], measure_element_ids: [] },
+      },
+    })
+    renderWithQueryClient(<DownloadPage jobId="1" />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Practice tracks' }))
+
+    expect(await screen.findByRole('checkbox', { name: 'Soprano' })).toBeChecked()
+  })
+})

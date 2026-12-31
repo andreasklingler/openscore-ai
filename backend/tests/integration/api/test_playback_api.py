@@ -34,6 +34,16 @@ def test_a_read_job_plays_at_the_configured_tempo(
     assert playback["lines"][0]["notes"][0]["element_ids"]
 
 
+def test_a_transposed_piece_sounds_higher(client: TestClient, stored_jobs: StoredJobs) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=score_with_a_tie_into_a_rest())
+    url = f"{JOBS_URL}/{job.id}/playback"
+
+    stored_note = client.get(url).json()["lines"][0]["notes"][0]
+    moved_note = client.get(url, params={"semitones": 2}).json()["lines"][0]["notes"][0]
+
+    assert moved_note["midi_pitch"] == stored_note["midi_pitch"] + 2
+
+
 def test_a_job_that_is_still_being_read_cannot_be_played(
     client: TestClient, stored_jobs: StoredJobs
 ) -> None:

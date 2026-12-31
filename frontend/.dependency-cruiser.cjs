@@ -48,7 +48,7 @@ const ALLOWED_AREAS = {
   ],
   'features/review/': ['api', 'components', 'features/export', 'lib', 'listening'],
   // Everything that can be downloaded from a piece.
-  'features/share/': ['api', 'components', 'features/export', 'lib'],
+  'features/share/': ['api', 'components', 'features/export', 'features/practice', 'lib'],
   // Shared pieces, which know nothing about features.
   'components/': [],
   'lib/': ['api'],

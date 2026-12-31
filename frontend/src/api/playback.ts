@@ -7,10 +7,10 @@ export type Playback = components['schemas']['PlaybackResponse']
 
 export type PlayedLine = components['schemas']['PlayedLineResponse']
 
-/** What sounds when in the current score of a job. */
-export async function fetchPlayback(jobId: string): Promise<Playback> {
+/** What sounds when in the current score of a job, moved up or down by `semitones`. */
+export async function fetchPlayback(jobId: string, semitones = 0): Promise<Playback> {
   const { data, error } = await apiClient.GET('/api/v1/jobs/{job_id}/playback', {
-    params: { path: { job_id: jobId } },
+    params: { path: { job_id: jobId }, query: semitones === 0 ? {} : { semitones } },
   })
   if (error !== undefined) {
     throw apiRequestErrorFromResponseBody(error)

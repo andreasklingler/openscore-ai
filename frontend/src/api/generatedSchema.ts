@@ -3844,7 +3844,9 @@ export interface operations {
     };
     get_playback_api_v1_jobs__job_id__playback_get: {
         parameters: {
-            query?: never;
+            query?: {
+                semitones?: number;
+            };
             header?: never;
             path: {
                 job_id: string;

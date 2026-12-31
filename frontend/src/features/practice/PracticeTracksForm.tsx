@@ -7,7 +7,7 @@ import { namedLines } from '../listen/playbackTones.ts'
 import { TrackChoices } from './TrackChoices.tsx'
 
 /** One MP3 for every voice of a piece, for rehearsing at home. */
-export function PracticeTracksForm({ jobId }: { jobId: string }) {
+export function PracticeTracksForm({ jobId, semitones }: { jobId: string; semitones: number }) {
   // For the list of voices; the tracks fetch the score again at the click.
   const playbackQuery = useQuery({
     queryKey: practiceVoicesQueryKey(jobId),
@@ -23,5 +23,7 @@ export function PracticeTracksForm({ jobId }: { jobId: string }) {
   if (playbackQuery.data === undefined) {
     return <p>Loading the voices…</p>
   }
-  return <TrackChoices jobId={jobId} voices={namedLines(playbackQuery.data)} />
+  return (
+    <TrackChoices jobId={jobId} semitones={semitones} voices={namedLines(playbackQuery.data)} />
+  )
 }
