@@ -35,7 +35,7 @@ describe('PracticeTracksForm', () => {
   it('makes a track for every ticked voice with the chosen sound', async () => {
     stubFetchByPath({ '/api/v1/jobs/job-1/playback': { status: 200, body: PLAYBACK } })
     const requests = stubTrackWorker()
-    renderWithQueryClient(<PracticeTracksForm jobId="job-1" />)
+    renderWithQueryClient(<PracticeTracksForm jobId="job-1" semitones={0} />)
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Soprano' }))
     await userEvent.click(screen.getByRole('radio', { name: 'That voice alone' }))

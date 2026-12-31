@@ -6001,6 +6001,18 @@
               "title": "Job Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "semitones",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 6,
+              "minimum": -6,
+              "title": "Semitones",
+              "type": "integer"
+            }
           }
         ],
         "responses": {

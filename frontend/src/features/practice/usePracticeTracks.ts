@@ -58,13 +58,13 @@ function makeInWorker({
 }
 
 /** Make the tracks in the background and save them when they are all there. */
-export function usePracticeTracks(jobId: string) {
+export function usePracticeTracks({ jobId, semitones }: { jobId: string; semitones: number }) {
   const [doneCount, setDoneCount] = useState(0)
   const mutation = useMutation({
     // The score as it is at the click, so that an edit made just before is in the tracks.
     mutationFn: async (selection: TrackSelection) => {
       setDoneCount(0)
-      const playback = await fetchPlayback(jobId)
+      const playback = await fetchPlayback(jobId, semitones)
       const voices = namedLines(playback).filter((voice) => selection.voiceKeys.includes(voice.key))
       const request = { playback, voices, choice: selection.choice }
       return makeInWorker({ request, onTrackDone: setDoneCount })

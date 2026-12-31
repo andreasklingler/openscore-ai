@@ -69,3 +69,5 @@ Practice tracks are made in the browser, in a worker so that the app stays usabl
 ([features/practice](../../frontend/src/features/practice/practiceTracks.ts)): for each voice the
 listening tones, optionally after a bar of clicks, are computed into samples
 ([synthesis.ts](../../frontend/src/features/practice/synthesis.ts)), encoded as MP3 and packed into one ZIP.
+They are the third tab of the Download screen and are transposed like everything else there:
+`GET /api/v1/jobs/{id}/playback?semitones=N` sends the moved notes.

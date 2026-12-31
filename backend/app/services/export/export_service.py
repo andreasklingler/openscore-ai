@@ -140,14 +140,16 @@ class ExportService:
         )
         return ExportedFile(export_format=export_format, file_name=file_name, content=content)
 
-    def playback_of_job(self, *, job_id: JobId) -> Playback:
+    def playback_of_job(self, *, job_id: JobId, semitones: int = 0) -> Playback:
         """What the job's last score version sounds like, as its MIDI file would.
+
+        With `semitones`, the piece sounds moved up or down; the stored score stays.
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job is not `ready_for_review`.
         """
-        score = self.score_of_job(job_id).score
+        score = transposed_score(score=self.score_of_job(job_id).score, semitones=semitones)
         tempo = self._midi_settings.tempo_in_quarter_notes_per_minute
         return playback_of_score(score, quarter_notes_per_minute=tempo)
 

@@ -301,3 +301,6 @@ line "Key: ... becomes ..." and a `warning` `Notice` per part out of range.
   sheet", a `warning` `Notice` per ticked voice with places still to decide, and the primary
   button "Download voice sheets". The list "Also write one voice for another instrument" adds one more
   sheet; once a voice is chosen there, a second list "Instrument" appears.
+- **Practice tracks:** a ticked box per voice, the choice "That voice loud, the others quiet" or
+  "That voice alone", a list "Speed", a box "One bar of count-in" and the primary button "Make
+  practice tracks", which saves a ZIP with one MP3 per ticked voice, made in the browser.

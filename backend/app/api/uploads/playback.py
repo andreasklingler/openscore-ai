@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
+from app.api.uploads.export import Semitones
 from app.domain.jobs.job import JobId
 from app.domain.jobs.playback import Playback, PlayedLine, PlayedMeasure, PlayedNote
 from app.services.export.export_service import ExportService
@@ -102,12 +103,12 @@ def create_playback_router(export_service: ExportService) -> APIRouter:
     """
     router = APIRouter(tags=["playback"])
 
-    def get_playback(job_id: UUID) -> PlaybackResponse:
+    def get_playback(job_id: UUID, semitones: Semitones = 0) -> PlaybackResponse:
         """What the job's last score version sounds like.
 
         Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
         """
-        playback = export_service.playback_of_job(job_id=JobId(job_id))
+        playback = export_service.playback_of_job(job_id=JobId(job_id), semitones=semitones)
         return playback_response_from_playback(playback)
 
     router.add_api_route(
