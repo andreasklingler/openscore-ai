@@ -141,6 +141,7 @@ What the library shows about a piece.
 
 | Module | What it does |
 |---|---|
+| [labelled_score.py](../../backend/app/domain/library/labelled_score.py) | The score under the title and composer the user gave the piece in the library. |
 | [piece.py](../../backend/app/domain/library/piece.py) | A piece as the library shows it: what its score says, and what the user changed or added. |
 | [score_summary.py](../../backend/app/domain/library/score_summary.py) | Sum up a score for the library: title, composer, first words, voices and instruments. |
 

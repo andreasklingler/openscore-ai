@@ -12,6 +12,9 @@ flowchart LR
 `GET /api/v1/jobs/{id}/export/{format}` ([`create_export_router`](../../backend/app/api/uploads/export.py))
 calls [`ExportService.export_job`](../../backend/app/services/export/export_service.py). A job can be exported
 once it is `ready_for_review`. Nothing is stored. MIDI and PDF are made again for each download; MusicXML may come from the in-memory cache.
+A title or composer changed in the library replaces the sheet's in every download, transposed files and
+voice sheets included ([`score_with_texts`](../../backend/app/domain/library/labelled_score.py)); such a
+MusicXML file is written anew instead of taken from the cache. File names still come from the upload's name.
 
 | Format | Code |
 |---|---|

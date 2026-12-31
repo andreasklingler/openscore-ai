@@ -140,6 +140,8 @@ title, because Verovio would let long texts overlap or leave the page.
   again, because the score is about to change.
 - Uses the job's last score version. File name from the upload's name, made
   safe (letters, digits, `-`, `_` only), e.g. `choir-piece.musicxml`.
+- A title or composer changed in the library replaces the sheet's in every
+  downloaded file.
 - File response with an explicit `response_class`.
 
 ## Tests
