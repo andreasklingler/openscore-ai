@@ -699,6 +699,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/piece-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Piece Labels
+         * @description Change a piece's title, composer, first words and tags.
+         */
+        put: operations["save_piece_labels_api_v1_jobs__job_id__piece_labels_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/proposals/accept": {
         parameters: {
             query?: never;
@@ -927,6 +947,26 @@ export interface paths {
          *     Answers 409 `job_state_conflict` unless the job is `ready_for_review`.
          */
         get: operations["list_voices_api_v1_jobs__job_id__voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pieces
+         * @description List every piece with its title, composer, first words, voices and tags.
+         */
+        get: operations["list_pieces_api_v1_library_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1326,6 +1366,14 @@ export interface components {
             score_version: number;
         };
         /**
+         * LibraryResponse
+         * @description All pieces, newest first.
+         */
+        LibraryResponse: {
+            /** Pieces */
+            pieces: components["schemas"]["PieceResponse"][];
+        };
+        /**
          * LyricsLanguage
          * @description The language of the words written to the notes.
          * @enum {string}
@@ -1625,6 +1673,43 @@ export interface components {
          * @enum {string}
          */
         PerformerKind: "voice" | "instrument" | "unknown";
+        /**
+         * PieceLabelsRequest
+         * @description What the user wrote about a piece. An empty text goes back to what the sheet says.
+         */
+        PieceLabelsRequest: {
+            /** Composer */
+            composer: string;
+            /** First Words */
+            first_words: string;
+            /** Tags */
+            tags: string[];
+            /** Title */
+            title: string;
+        };
+        /**
+         * PieceResponse
+         * @description A piece of the library; a text is null where neither the sheet nor the user gives it.
+         */
+        PieceResponse: {
+            /** Composer */
+            composer: string | null;
+            /** First Words */
+            first_words: string | null;
+            /** Instruments */
+            instruments: components["schemas"]["Instrument"][];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Tags */
+            tags: string[];
+            /** Title */
+            title: string | null;
+            /** Voice Types */
+            voice_types: components["schemas"]["VoiceType"][];
+        };
         /**
          * PitchModel
          * @description A written pitch.
@@ -3644,6 +3729,41 @@ export interface operations {
             };
         };
     };
+    save_piece_labels_api_v1_jobs__job_id__piece_labels_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PieceLabelsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     accept_proposals_api_v1_jobs__job_id__proposals_accept_post: {
         parameters: {
             query?: never;
@@ -4042,6 +4162,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pieces_api_v1_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryResponse"];
                 };
             };
         };

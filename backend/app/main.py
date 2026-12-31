@@ -19,6 +19,7 @@ from app.api.shared.error_responses import register_error_handlers
 from app.api.shared.unexpected_error_middleware import UnexpectedErrorMiddleware
 from app.api.uploads.export import create_export_router
 from app.api.uploads.jobs import create_jobs_router
+from app.api.uploads.library import create_library_router
 from app.api.uploads.part_sheets import create_part_sheets_router
 from app.api.uploads.reading_choice import create_reading_choice_router
 from app.api.uploads.scan_placement import create_scan_placement_router
@@ -31,6 +32,7 @@ from app.services.checking.check_settings import review_check_settings_from_app_
 from app.services.export.export_service import ExportService
 from app.services.export.voice_sheet_service import VoiceSheetService
 from app.services.jobs.job_service import JobService
+from app.services.library.library_service import LibraryService
 from app.services.part_sheets.part_sheet_service import PartSheetService
 from app.services.part_sheets.scan_placement import ScanPlacementService
 from app.services.review.note_corrections import NoteCorrectionService
@@ -64,6 +66,7 @@ def create_app(*, settings: AppSettings) -> FastAPI:
     services = create_services(settings=settings)
     jobs_router = create_jobs_router(job_service=services.job_service, settings=settings)
     application.include_router(jobs_router)
+    application.include_router(create_library_router(services.library_service))
     application.include_router(
         create_part_sheets_router(
             part_sheet_service=services.part_sheet_service,
@@ -119,6 +122,7 @@ class AppServices:
 
     Attributes:
         job_service: Uploads and job status.
+        library_service: The pieces and what the user writes about them.
         part_sheet_service: Further PDFs of single parts.
         scan_placement_service: Adding a further scan to the score.
         review_service: Review state, page images and the score as MusicXML.
@@ -131,6 +135,7 @@ class AppServices:
     """
 
     job_service: JobService
+    library_service: LibraryService
     part_sheet_service: PartSheetService
     scan_placement_service: ScanPlacementService
     review_service: ReviewService
@@ -162,6 +167,7 @@ def create_services(*, settings: AppSettings) -> AppServices:
     )
     return AppServices(
         job_service=job_service,
+        library_service=LibraryService(session_factory=session_factory),
         part_sheet_service=PartSheetService(
             session_factory=session_factory, file_store=file_store, settings=settings
         ),

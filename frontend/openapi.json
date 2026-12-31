@@ -1008,6 +1008,23 @@
         "title": "KeySignatureRequest",
         "type": "object"
       },
+      "LibraryResponse": {
+        "description": "All pieces, newest first.",
+        "properties": {
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/PieceResponse"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pieces"
+        ],
+        "title": "LibraryResponse",
+        "type": "object"
+      },
       "LyricsLanguage": {
         "description": "The language of the words written to the notes.",
         "enum": [
@@ -1839,6 +1856,120 @@
         ],
         "title": "PerformerKind",
         "type": "string"
+      },
+      "PieceLabelsRequest": {
+        "additionalProperties": false,
+        "description": "What the user wrote about a piece. An empty text goes back to what the sheet says.",
+        "properties": {
+          "composer": {
+            "maxLength": 200,
+            "title": "Composer",
+            "type": "string"
+          },
+          "first_words": {
+            "maxLength": 200,
+            "title": "First Words",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 30,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "composer",
+          "first_words",
+          "tags"
+        ],
+        "title": "PieceLabelsRequest",
+        "type": "object"
+      },
+      "PieceResponse": {
+        "description": "A piece of the library; a text is null where neither the sheet nor the user gives it.",
+        "properties": {
+          "composer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer"
+          },
+          "first_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Words"
+          },
+          "instruments": {
+            "items": {
+              "$ref": "#/components/schemas/Instrument"
+            },
+            "title": "Instruments",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "voice_types": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceType"
+            },
+            "title": "Voice Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "title",
+          "composer",
+          "first_words",
+          "voice_types",
+          "instruments",
+          "tags"
+        ],
+        "title": "PieceResponse",
+        "type": "object"
       },
       "PitchModel": {
         "additionalProperties": false,
@@ -5668,6 +5799,60 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/piece-labels": {
+      "put": {
+        "description": "Change a piece's title, composer, first words and tags.",
+        "operationId": "save_piece_labels_api_v1_jobs__job_id__piece_labels_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieceLabelsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Piece Labels",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/proposals/accept": {
       "post": {
         "description": "Change the score as proposed; each bar is then the user's own correction.",
@@ -6393,6 +6578,28 @@
         "summary": "List Voices",
         "tags": [
           "export"
+        ]
+      }
+    },
+    "/api/v1/library": {
+      "get": {
+        "description": "List every piece with its title, composer, first words, voices and tags.",
+        "operationId": "list_pieces_api_v1_library_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Pieces",
+        "tags": [
+          "library"
         ]
       }
     }
