@@ -1,4 +1,4 @@
-import { keySignatureText, MAXIMUM_ACCIDENTALS } from './keySignatureText.ts'
+import { keySignatureText, MAXIMUM_ACCIDENTALS } from '../../lib/keySignatureText.ts'
 import styles from './NoteBox.module.css'
 
 const ALL_KEYS = Array.from(
