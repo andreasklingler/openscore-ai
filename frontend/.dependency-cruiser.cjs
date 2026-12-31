@@ -29,6 +29,8 @@ const ALLOWED_AREAS = {
   'features/listen/': ['api', 'components', 'features/review', 'lib', 'listening'],
   // What the drawn score and the note box know of the player, so that they need not import it.
   'listening/': [],
+  // Practice tracks use the listening sound.
+  'features/practice/': ['api', 'components', 'features/listen', 'lib'],
   // The list of pieces with what each is found by; it shows the job cards.
   'features/library/': ['api', 'components', 'features/jobs', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],

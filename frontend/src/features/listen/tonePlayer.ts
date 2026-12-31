@@ -1,8 +1,8 @@
 import type { Tone } from './playbackTones.ts'
 
 /** Fade in and out, so that tones do not click. */
-const ATTACK_SECONDS = 0.02
-const RELEASE_SECONDS = 0.05
+export const ATTACK_SECONDS = 0.02
+export const RELEASE_SECONDS = 0.05
 
 export type TonePlayer = {
   /** Seconds since playing started. */
