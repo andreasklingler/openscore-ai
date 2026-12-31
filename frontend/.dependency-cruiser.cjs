@@ -7,7 +7,15 @@ const ALLOWED_AREAS = {
   // `main.tsx` starts the app.
   'main\\.tsx$': ['api', 'app', 'styles'],
   // Puts the pages together.
-  'app/': ['api', 'components', 'features/confirm', 'features/jobs', 'features/piece', 'lib'],
+  'app/': [
+    'api',
+    'components',
+    'features/confirm',
+    'features/jobs',
+    'features/piece',
+    'features/share',
+    'lib',
+  ],
   // One folder per screen or task. A feature uses another one only if listed here.
   // Checks the user starts on selected bars; their proposals read like history entries.
   'features/checks/': ['api', 'components', 'features/history', 'lib'],
@@ -28,7 +36,9 @@ const ALLOWED_AREAS = {
     'features/review',
     'lib',
   ],
-  'features/review/': ['api', 'components', 'features/export', 'lib'],
+  'features/review/': ['api', 'components', 'lib'],
+  // Everything that can be downloaded from a piece.
+  'features/share/': ['api', 'components', 'features/export', 'lib'],
   // Shared pieces, which know nothing about features.
   'components/': [],
   'lib/': ['api'],

@@ -17,7 +17,14 @@ from app.domain.review.corrections.automatic.automatic_corrections import (
 )
 from app.domain.review.model.records.recorded_decisions import RecordedDecision
 from app.domain.score.basics.element_id import ElementId
-from app.exporters.musicxml.music21_export import midi_from_score, musicxml_for_engraving_from_score
+from app.domain.score.derived.range_warnings import range_warnings
+from app.domain.score.derived.transposed_score import key_of_score, transposed_score
+from app.domain.score.model.score import Score
+from app.exporters.musicxml.music21_export import (
+    midi_from_score,
+    musicxml_for_engraving_from_score,
+    musicxml_from_score,
+)
 from app.exporters.pdf.pdf_export import pdf_from_musicxml
 from app.exporters.sound.midi_settings import MidiSettings
 from app.exporters.sound.playback import playback_of_score
@@ -65,6 +72,29 @@ class _ExportSource:
     decisions: tuple[RecordedDecision, ...]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScoreToExport:
+    """A job's score as it is downloaded, with the name of the upload it was read from."""
+
+    score: Score
+    upload_file_name: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TranspositionPreview:
+    """What moving a job's score up or down would give.
+
+    Attributes:
+        key_before: Sharps (positive) or flats of the key the piece starts in.
+        key_after: The same after the move.
+        warnings: The voices that would leave their usual range, one sentence each.
+    """
+
+    key_before: int
+    key_after: int
+    warnings: tuple[str, ...]
+
+
 class ExportService:
     """Makes the files a job can be downloaded as, and its playback."""
 
@@ -83,15 +113,24 @@ class ExportService:
         self._session_factory = session_factory
         self._midi_settings = midi_settings
 
-    def export_job(self, *, job_id: JobId, export_format: ExportFormat) -> ExportedFile:
+    def export_job(
+        self, *, job_id: JobId, export_format: ExportFormat, semitones: int = 0
+    ) -> ExportedFile:
         """Make a file in `export_format` from the job's last score version.
+
+        With `semitones`, the file holds the piece moved up or down; the stored score stays.
 
         Raises:
             JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job is not `ready_for_review`.
         """
         export_source = self._load_export_source(job_id)
-        content = self._file_content(export_source=export_source, export_format=export_format)
+        if semitones == 0:
+            content = self._file_content(export_source=export_source, export_format=export_format)
+        else:
+            content = self._transposed_content(
+                export_source=export_source, export_format=export_format, semitones=semitones
+            )
         file_name = export_file_name(
             upload_file_name=export_source.upload_file_name, export_format=export_format
         )
@@ -104,10 +143,37 @@ class ExportService:
             JobNotFoundError: If there is no job with `job_id`.
             JobStateConflictError: If the job is not `ready_for_review`.
         """
-        export_source = self._load_export_source(job_id)
-        score = corrected_score_with_words(export_source.musicxml_inputs)
+        score = self.score_of_job(job_id).score
         tempo = self._midi_settings.tempo_in_quarter_notes_per_minute
         return playback_of_score(score, quarter_notes_per_minute=tempo)
+
+    def transposition_of_job(self, *, job_id: JobId, semitones: int) -> TranspositionPreview:
+        """Return the keys and range warnings of the job's score moved by `semitones`.
+
+        Raises:
+            JobNotFoundError: If there is no job with `job_id`.
+            JobStateConflictError: If the job is not `ready_for_review`.
+        """
+        score = self.score_of_job(job_id).score
+        moved_score = transposed_score(score=score, semitones=semitones)
+        return TranspositionPreview(
+            key_before=key_of_score(score).fifths,
+            key_after=key_of_score(moved_score).fifths,
+            warnings=range_warnings(moved_score),
+        )
+
+    def score_of_job(self, job_id: JobId) -> ScoreToExport:
+        """Return the job's score with every correction applied, as downloads show it.
+
+        Raises:
+            JobNotFoundError: If there is no job with `job_id`.
+            JobStateConflictError: If the job is not `ready_for_review`.
+        """
+        export_source = self._load_export_source(job_id)
+        return ScoreToExport(
+            score=corrected_score_with_words(export_source.musicxml_inputs),
+            upload_file_name=export_source.upload_file_name,
+        )
 
     def _load_export_source(self, job_id: JobId) -> _ExportSource:
         """Load the job's upload name and last score version; the job must be exportable."""
@@ -144,6 +210,25 @@ class ExportService:
                 engraving_musicxml = musicxml_for_engraving_from_score(
                     corrected_score_with_words(export_source.musicxml_inputs),
                     marked_element_ids=_marked_ids_of(export_source),
+                )
+                return pdf_from_musicxml(engraving_musicxml)
+            case _:
+                assert_never(export_format)
+
+    def _transposed_content(
+        self, *, export_source: _ExportSource, export_format: ExportFormat, semitones: int
+    ) -> bytes:
+        """Write the moved score; it is not kept, so the cache of the review's file is not used."""
+        score = corrected_score_with_words(export_source.musicxml_inputs)
+        moved_score = transposed_score(score=score, semitones=semitones)
+        match export_format:
+            case ExportFormat.MUSICXML:
+                return musicxml_from_score(moved_score)
+            case ExportFormat.MIDI:
+                return midi_from_score(score=moved_score, settings=self._midi_settings)
+            case ExportFormat.PDF:
+                engraving_musicxml = musicxml_for_engraving_from_score(
+                    moved_score, marked_element_ids=_marked_ids_of(export_source)
                 )
                 return pdf_from_musicxml(engraving_musicxml)
             case _:
