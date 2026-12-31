@@ -12,6 +12,9 @@ flowchart LR
 `GET /api/v1/jobs/{id}/export/{format}` ([`create_export_router`](../../backend/app/api/uploads/export.py))
 calls [`ExportService.export_job`](../../backend/app/services/export/export_service.py). A job can be exported
 once it is `ready_for_review`. Nothing is stored. MIDI and PDF are made again for each download; MusicXML may come from the in-memory cache.
+A title or composer changed in the library replaces the sheet's in every download, transposed files and
+voice sheets included ([`score_with_texts`](../../backend/app/domain/library/labelled_score.py)); such a
+MusicXML file is written anew instead of taken from the cache. File names still come from the upload's name.
 
 | Format | Code |
 |---|---|
@@ -47,5 +50,24 @@ Smaller decisions live next to them: [tie_marks.py](../../backend/app/exporters/
 [title_credits.py](../../backend/app/exporters/musicxml/title_credits.py). File names:
 [`export_file_name`](../../backend/app/domain/jobs/export_files.py).
 
+Listening uses the MIDI export's rules: `GET /api/v1/jobs/{id}/playback`
+([`create_playback_router`](../../backend/app/api/uploads/playback.py)) answers the sounding notes and the
+bars as played ([`playback_of_score`](../../backend/app/exporters/sound/playback.py),
+types in [playback.py](../../backend/app/domain/jobs/playback.py)). The browser makes the sound:
+the player under the score ([PlayerBar.tsx](../../frontend/src/features/listen/PlayerBar.tsx))
+turns the notes into tones ([playbackTones.ts](../../frontend/src/features/listen/playbackTones.ts))
+and sounds them with Web Audio ([tonePlayer.ts](../../frontend/src/features/listen/tonePlayer.ts)).
+The drawn score and the note box know the player only through
+[listeningContext.ts](../../frontend/src/listening/listeningContext.ts), provided by
+[ListeningProvider.tsx](../../frontend/src/features/listen/ListeningProvider.tsx): it marks the
+sounding notes, plays from the selected note or only its bar (the server lists what is written in each bar), and sounds a changed pitch.
+
 The review screen uses the same MusicXML writer through
 `GET /api/v1/jobs/{id}/score.musicxml`, for any score version.
+
+Practice tracks are made in the browser, in a worker so that the app stays usable
+([features/practice](../../frontend/src/features/practice/practiceTracks.ts)): for each voice the
+listening tones, optionally after a bar of clicks, are computed into samples
+([synthesis.ts](../../frontend/src/features/practice/synthesis.ts)), encoded as MP3 and packed into one ZIP.
+They are the third tab of the Download screen and are transposed like everything else there:
+`GET /api/v1/jobs/{id}/playback?semitones=N` sends the moved notes.

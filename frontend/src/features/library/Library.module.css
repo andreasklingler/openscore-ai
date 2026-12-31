@@ -1,0 +1,95 @@
+.library,
+.filters,
+.heading,
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.library,
+.filters {
+  gap: var(--space-4);
+}
+
+.heading {
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.form {
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.input {
+  min-height: var(--control-height-main);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.chips,
+.tags,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip,
+.tag {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+}
+
+.chip {
+  min-height: var(--control-height);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.title {
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-strong);
+}
+
+.details {
+  overflow-wrap: anywhere;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.firstWords {
+  font-style: italic;
+}
+
+.problem {
+  color: var(--color-bad);
+  font-size: var(--text-sm);
+}

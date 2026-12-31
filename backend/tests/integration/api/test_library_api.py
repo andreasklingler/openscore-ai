@@ -68,3 +68,17 @@ def test_deleting_a_tagged_piece_works(client: TestClient, stored_jobs: StoredJo
     response = client.delete(f"/api/v1/jobs/{job.id}")
 
     assert response.status_code == HTTPStatus.NO_CONTENT
+
+
+def test_a_renamed_piece_downloads_under_its_new_title(
+    client: TestClient, stored_jobs: StoredJobs
+) -> None:
+    job = stored_jobs.create_job_ready_for_review(score=replace(smallest_score(), title="Ave"))
+    export_url = f"/api/v1/jobs/{job.id}/export/musicxml"
+    before = client.get(export_url).content
+
+    save_labels(client=client, job=job, body=labels_body(title="Evening song", tags=[]))
+    after = client.get(export_url).content
+
+    assert b"Evening song" not in before
+    assert b"Evening song" in after

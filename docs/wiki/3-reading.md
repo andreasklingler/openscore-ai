@@ -82,8 +82,11 @@ flowchart TD
 | Required answer shape | [`VoicedPageOutput`](../../backend/app/llm/transcription/schemas/voiced_output_schema.py) |
 | Validation | [`page_output_from_text`](../../backend/app/llm/transcription/notes/stage.py): the schema, then whether it converts into the score model |
 | Provider interface | [`LlmClient`](../../backend/app/llm/calls/client.py), [`LlmRequest`](../../backend/app/llm/calls/client.py) |
-| OpenAI | [`OpenAiLlmClient`](../../backend/app/llm/providers/openai_provider.py), the only module that imports the SDK |
+| OpenAI | [`OpenAiLlmClient`](../../backend/app/llm/providers/openai_provider.py), the module that sends; only `llm/providers/` imports the SDK |
 | No API key | [`UnconfiguredLlmClient`](../../backend/app/llm/providers/unconfigured_client.py) rejects every call |
+
+A request with a `completion_window` of 2 or 8 hours is a delayed one: OpenAI answers later for
+less money, and the client asks every minute until the answer is there. Nothing sets it yet.
 
 Timeouts, server errors, rate limits and invalid output are retried (3 attempts in total).
 Refusals, rejected requests and cut-off output are not. The error classes are in

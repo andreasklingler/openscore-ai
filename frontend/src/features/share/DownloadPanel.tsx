@@ -3,25 +3,27 @@ import { useState } from 'react'
 import { Button } from '../../components/Button.tsx'
 import { Notice } from '../../components/Notice.tsx'
 import { ExportLinks } from '../export/ExportLinks.tsx'
+import { PracticeTracksForm } from '../practice/PracticeTracksForm.tsx'
 import styles from './Share.module.css'
 import { TransposeCard } from './TransposeCard.tsx'
 import { useOpenIssues, useVoices } from './useShareData.ts'
 import { VoiceSheetsForm } from './VoiceSheetsForm.tsx'
 
-type DownloadTab = 'score' | 'voiceSheets'
+type DownloadTab = 'score' | 'voiceSheets' | 'practiceTracks'
 
 const TAB_LABELS: Readonly<Record<DownloadTab, string>> = {
   score: 'Score',
   voiceSheets: 'Voice sheets',
+  practiceTracks: 'Practice tracks',
 }
 
-const TABS_IN_ORDER: readonly DownloadTab[] = ['score', 'voiceSheets']
+const TABS_IN_ORDER: readonly DownloadTab[] = ['score', 'voiceSheets', 'practiceTracks']
 
 type DownloadPanelProps = {
   jobId: string
 }
 
-/** Everything that can be downloaded from a piece: the score, or a sheet for every voice. */
+/** Everything that can be downloaded from a piece: the score, and a sheet or track per voice. */
 export function DownloadPanel({ jobId }: DownloadPanelProps) {
   const [shownTab, setShownTab] = useState<DownloadTab>('score')
   // Applies to everything downloaded from here; the stored score stays as the sheet has it.
@@ -51,6 +53,7 @@ export function DownloadPanel({ jobId }: DownloadPanelProps) {
           <ExportLinks jobId={jobId} semitones={semitones} />
         </div>
       )}
+      {shownTab === 'practiceTracks' && <PracticeTracksForm jobId={jobId} semitones={semitones} />}
       {shownTab === 'voiceSheets' && loadError !== null && (
         <Notice tone="error" role="alert">
           {loadError.message}

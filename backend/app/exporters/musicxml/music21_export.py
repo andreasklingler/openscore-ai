@@ -52,7 +52,7 @@ from app.exporters.musicxml.title_credits import (
 from app.exporters.notation.music21_overfull_bars import bars_kept_as_read
 from app.exporters.sound.midi_settings import MidiSettings
 from app.exporters.sound.midi_tracks import MidiTrack, channel_of_track, midi_tracks_of_part
-from app.exporters.sound.sounding_notes import SoundingNote
+from app.exporters.sound.sounding_notes import SoundingNote, shared_measure_lengths
 
 UNKNOWN_TEXT = ""
 """Written for an unknown title or composer, so music21 does not invent "Music21 Fragment"."""
@@ -179,8 +179,12 @@ def midi_from_score(*, score: Score, settings: MidiSettings) -> bytes:
     measure_order = playback_order(
         repeat_marks_of_parts(score.parts), jump_marks=jump_marks_of_parts(score.parts)
     )
+    measure_lengths = shared_measure_lengths(score.parts)
     for part in score.parts:
-        for midi_track in midi_tracks_of_part(part, measure_order=measure_order):
+        midi_tracks = midi_tracks_of_part(
+            part, measure_order=measure_order, measure_lengths=measure_lengths
+        )
+        for midi_track in midi_tracks:
             playback_part = _playback_part(midi_track=midi_track, settings=settings)
             music21_score.insert(0, playback_part)
     midi_file = music21ObjectToMidiFile(music21_score)
