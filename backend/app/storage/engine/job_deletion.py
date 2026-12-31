@@ -18,6 +18,8 @@ from app.storage.engine.tables import (
     PageRow,
     PartSheetPageRow,
     PartSheetRow,
+    PieceLabelRow,
+    PieceTagRow,
     ReadingChoiceRow,
     ReviewDecisionRow,
     ScoreProposalRow,
@@ -33,6 +35,8 @@ JOB_DATA_ROW_TYPES = (
     JobAiUsageRow,
     JobAiResolutionsRow,
     ReadingChoiceRow,
+    PieceLabelRow,
+    PieceTagRow,
     # Pages before their sheets, which they refer to.
     PartSheetPageRow,
     PartSheetRow,

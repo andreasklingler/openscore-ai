@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.jobs.export_files import ExportFormat, export_file_name
+from app.domain.jobs.export_files import ExportFormat, export_file_name, voice_sheet_file_names
 
 
 @pytest.mark.parametrize(
@@ -51,3 +51,11 @@ def test_file_name_is_shortened_to_one_hundred_characters_before_the_extension()
     )
 
     assert file_name == "a" * 99 + ".musicxml"
+
+
+def test_two_voices_of_the_same_name_get_two_voice_sheet_files() -> None:
+    file_names = voice_sheet_file_names(
+        upload_file_name="Messe.pdf", voice_names=("Horn", "Horn", "Baß")
+    )
+
+    assert file_names == ("Messe-Horn.pdf", "Messe-Horn-2.pdf", "Messe-Ba.pdf")
