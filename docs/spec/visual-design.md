@@ -182,11 +182,13 @@ flowchart TD
   doubtful notes, and you can review every fix before you export."
 - **New piece** (`h2`): a dashed drop zone on surface. Inside:
   a document icon, the label "PDF of a music sheet" (as today), a
-  secondary "Choose a PDF" control for the file input, and the picked file's
-  name. Dropping a PDF on the zone picks it as the input does. The primary
-  **Upload** button stays and works as today (disabled until a file is picked,
-  "Uploading…" while it runs). Upload errors show as an `error` `Notice` with
-  `role="alert"` under the zone.
+  secondary "Choose a PDF" control for the file input, and the picked files'
+  names. Under the label, muted: "Several at once make several pieces."
+  Dropping PDFs on the zone picks them as the input does. The primary
+  **Upload** button is disabled until a file is picked and says "Uploading…",
+  or "Uploading 2 of 5…", while it runs; the files are sent one after another.
+  Each rejected file shows as an `error` `Notice` with `role="alert"` under the
+  zone, with its name if several were sent, and stays picked.
 - **Pieces** (`h2`): one card per piece, with its scans, coloured notes left and last change (list name "Pieces"
   unchanged). A card shows:
   1. the file name (semibold) and below it, muted, "N pages · uploaded

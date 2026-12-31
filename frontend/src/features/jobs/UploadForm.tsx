@@ -3,33 +3,34 @@ import { type ChangeEvent, type DragEvent, type FormEvent, useRef, useState } fr
 import { Button } from '../../components/Button.tsx'
 import { Notice } from '../../components/Notice.tsx'
 import { DocumentIcon } from './DocumentIcon.tsx'
+import { describePickedFiles, describeUploading } from './pickedFiles.ts'
 import styles from './UploadForm.module.css'
 import { uploadErrorMessage } from './uploadErrorMessage.ts'
-import { useUploadPdf } from './useUploadPdf.ts'
+import { useUploadPdfs } from './useUploadPdfs.ts'
 
 const FILE_INPUT_ID = 'sheet-pdf'
 const PICKED_FILE_NAME_ID = 'sheet-pdf-name'
 
 /**
- * Pick a PDF of a music sheet, with the file picker or by dropping it on the drop zone, and upload
- * it; shows the backend's message if it is rejected.
+ * Pick PDFs of music sheets, with the file picker or by dropping them on the drop zone, and upload
+ * them, each as its own piece; shows the backend's message for each rejected one.
  */
 export function UploadForm() {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [checkPartsFirst, setCheckPartsFirst] = useState(true)
   // A new key mounts a fresh, empty file input after an upload or a drop.
   const [fileInputKey, setFileInputKey] = useState(0)
   const [isFileDraggedOver, setIsFileDraggedOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const uploadMutation = useUploadPdf()
+  const { mutation: uploadMutation, finishedCount } = useUploadPdfs()
 
-  function pickFile(pickedFile: File | null) {
-    setSelectedFile(pickedFile)
+  function pickFiles(pickedFiles: File[]) {
+    setSelectedFiles(pickedFiles)
     uploadMutation.reset()
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    pickFile(event.target.files?.item(0) ?? null)
+    pickFiles(Array.from(event.target.files ?? []))
   }
 
   function clearFileInput() {
@@ -61,31 +62,30 @@ export function UploadForm() {
     if (uploadMutation.isPending) {
       return
     }
-    const droppedFile = event.dataTransfer.files.item(0)
-    if (droppedFile === null) {
+    const droppedFiles = Array.from(event.dataTransfer.files)
+    if (droppedFiles.length === 0) {
       return
     }
     clearFileInput()
-    pickFile(droppedFile)
+    pickFiles(droppedFiles)
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (selectedFile === null) {
-      return
-    }
     uploadMutation.mutate(
-      { file: selectedFile, checkPartsFirst },
+      { files: selectedFiles, checkPartsFirst },
       {
-        onSuccess: () => {
-          setSelectedFile(null)
+        onSuccess: (failedUploads) => {
+          // What was rejected stays picked.
+          setSelectedFiles(failedUploads.map((failedUpload) => failedUpload.file))
           clearFileInput()
         },
       },
     )
   }
 
-  const isUploadDisabled = selectedFile === null || uploadMutation.isPending
+  const isUploadDisabled = selectedFiles.length === 0 || uploadMutation.isPending
+  const wasBatchUpload = (uploadMutation.variables?.files.length ?? 0) > 1
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
@@ -100,6 +100,7 @@ export function UploadForm() {
         <label className={styles.label} htmlFor={FILE_INPUT_ID}>
           PDF of a music sheet
         </label>
+        <span className={styles.hint}>Several at once make several pieces.</span>
         {/* Hidden: the "Choose a PDF" button opens it, so it needs no own tab stop. */}
         <input
           key={fileInputKey}
@@ -108,7 +109,10 @@ export function UploadForm() {
           className={styles.fileInput}
           type="file"
           accept="application/pdf,.pdf"
+          multiple
           tabIndex={-1}
+          // Clicking the label would otherwise pick new files while a batch is still sent.
+          disabled={uploadMutation.isPending}
           onChange={handleFileChange}
         />
         <div className={styles.picker}>
@@ -121,7 +125,7 @@ export function UploadForm() {
             Choose a PDF
           </Button>
           <span id={PICKED_FILE_NAME_ID} className={styles.fileName}>
-            {selectedFile?.name ?? 'No file chosen'}
+            {describePickedFiles(selectedFiles)}
           </span>
         </div>
       </div>
@@ -137,14 +141,18 @@ export function UploadForm() {
       </label>
       <div className={styles.actions}>
         <Button variant="primary" type="submit" isMainAction disabled={isUploadDisabled}>
-          {uploadMutation.isPending ? 'Uploading…' : 'Upload'}
+          {uploadMutation.isPending
+            ? describeUploading({ finishedCount, fileCount: selectedFiles.length })
+            : 'Upload'}
         </Button>
       </div>
-      {uploadMutation.error !== null && (
-        <Notice tone="error" role="alert">
-          {uploadErrorMessage(uploadMutation.error)}
+      {uploadMutation.data?.map((failedUpload, index) => (
+        // Two files may share a name, and the list never changes its order.
+        <Notice key={`${index}-${failedUpload.file.name}`} tone="error" role="alert">
+          {wasBatchUpload && `${failedUpload.file.name}: `}
+          {uploadErrorMessage(failedUpload.error)}
         </Notice>
-      )}
+      ))}
     </form>
   )
 }
