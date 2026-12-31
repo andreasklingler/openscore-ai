@@ -125,6 +125,7 @@ openscore-ai/
         ├── features/    one folder per screen or task (jobs, confirm, piece, review, partSheets, history, export, share)
         ├── components/  shared, presentational UI components
         ├── lib/         framework-free helpers that several areas share
+        ├── listening/   the context between the player and the drawn score
         ├── api/         typed API client and DTO types
         ├── styles/      design tokens and base styles
         └── testing/     test helpers and the structure checks

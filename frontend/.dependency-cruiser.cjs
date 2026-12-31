@@ -12,6 +12,7 @@ const ALLOWED_AREAS = {
     'components',
     'features/confirm',
     'features/jobs',
+    'features/library',
     'features/piece',
     'features/share',
     'lib',
@@ -19,11 +20,19 @@ const ALLOWED_AREAS = {
   // One folder per screen or task. A feature uses another one only if listed here.
   // Checks the user starts on selected bars; their proposals read like history entries.
   'features/checks/': ['api', 'components', 'features/history', 'lib'],
-  'features/confirm/': ['api', 'components'],
+  'features/confirm/': ['api', 'components', 'lib'],
   'features/export/': ['api', 'components'],
   // The history of a score's changes, shown beside it.
   'features/history/': ['api', 'components', 'lib'],
   'features/jobs/': ['api', 'components', 'features/export', 'features/partSheets', 'lib'],
+  // Playing the score.
+  'features/listen/': ['api', 'components', 'features/review', 'lib', 'listening'],
+  // What the drawn score and the note box know of the player, so that they need not import it.
+  'listening/': [],
+  // Practice tracks use the listening sound.
+  'features/practice/': ['api', 'components', 'features/listen', 'lib'],
+  // The list of pieces with what each is found by; it shows the job cards.
+  'features/library/': ['api', 'components', 'features/jobs', 'lib'],
   'features/partSheets/': ['api', 'components', 'features/scanPlacement', 'lib'],
   'features/scanPlacement/': ['api', 'components', 'lib'],
   // The screen of one piece: its score with the panel beside it.
@@ -32,11 +41,12 @@ const ALLOWED_AREAS = {
     'components',
     'features/checks',
     'features/history',
+    'features/listen',
     'features/partSheets',
     'features/review',
     'lib',
   ],
-  'features/review/': ['api', 'components', 'lib'],
+  'features/review/': ['api', 'components', 'features/export', 'lib', 'listening'],
   // Everything that can be downloaded from a piece.
   'features/share/': ['api', 'components', 'features/export', 'lib'],
   // Shared pieces, which know nothing about features.
@@ -52,7 +62,10 @@ module.exports = {
   allowed: [
     // Within one area.
     { from: { path: '^src/(features/[^/]+)/' }, to: { path: '^src/$1/' } },
-    { from: { path: '^src/(app|components|lib|api|testing)/' }, to: { path: '^src/$1/' } },
+    {
+      from: { path: '^src/(app|components|lib|listening|api|testing)/' },
+      to: { path: '^src/$1/' },
+    },
     // Tests may also use the test helpers.
     { from: { path: TEST_FILE }, to: { path: '^src/testing/' } },
     ...Object.entries(ALLOWED_AREAS)
@@ -81,7 +94,7 @@ module.exports = {
     {
       name: 'shared-areas-know-no-features',
       severity: 'error',
-      from: { path: '^src/(components|lib|api)/' },
+      from: { path: '^src/(components|lib|listening|api)/' },
       to: { path: '^src/features/' },
     },
   ],

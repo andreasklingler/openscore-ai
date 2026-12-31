@@ -49,6 +49,7 @@ Routes of uploads: jobs, their confirm step, part sheets and downloads.
 | [jobs.py](../../backend/app/api/uploads/jobs.py) | Job routes: upload a PDF, list jobs, read one job with its page statuses, delete a job. |
 | [library.py](../../backend/app/api/uploads/library.py) | Library routes: list the pieces, and change what a piece is called and tagged. |
 | [part_sheets.py](../../backend/app/api/uploads/part_sheets.py) | Part sheet routes: upload further scans for a job, list, match and remove them. |
+| [playback.py](../../backend/app/api/uploads/playback.py) | Playback route: what a job's score sounds like, for listening in the browser. |
 | [scan_placement.py](../../backend/app/api/uploads/scan_placement.py) | Routes that put an added scan into the score and take it out again. |
 | [reading_choice.py](../../backend/app/api/uploads/reading_choice.py) | Confirm step routes: what the sheet survey found, and the user's answer to it. |
 | [voice_sheets.py](../../backend/app/api/uploads/voice_sheets.py) | Voice sheet routes: a job's voices, and their sheets to look at or download. |
@@ -128,6 +129,7 @@ Uploads, jobs and what is stored: score versions, paid AI answers, usage and exp
 | [export_files.py](../../backend/app/domain/jobs/export_files.py) | The file formats a job can be downloaded in, and the names of those files. |
 | [job.py](../../backend/app/domain/jobs/job.py) | Jobs and their pages: the states they go through and what is stored about them. |
 | [part_sheet.py](../../backend/app/domain/jobs/part_sheet.py) | Part sheets: further PDFs of a job, each one singer's or instrument's music. |
+| [playback.py](../../backend/app/domain/jobs/playback.py) | What a score sounds like: its notes in time, voice line by voice line, and the bars played. |
 | [score_versions.py](../../backend/app/domain/jobs/score_versions.py) | Versions of a job's score: every change, such as a fix or an added scan, saves a new one. |
 | [stored_surveys.py](../../backend/app/domain/jobs/stored_surveys.py) | Stored sheet surveys: every paid survey answer is kept, so it is never paid for twice. |
 | [stored_transcriptions.py](../../backend/app/domain/jobs/stored_transcriptions.py) | Stored AI transcriptions: every paid page reading is kept, so it is never paid for twice. |
@@ -139,6 +141,7 @@ What the library shows about a piece.
 
 | Module | What it does |
 |---|---|
+| [labelled_score.py](../../backend/app/domain/library/labelled_score.py) | The score under the title and composer the user gave the piece in the library. |
 | [piece.py](../../backend/app/domain/library/piece.py) | A piece as the library shows it: what its score says, and what the user changed or added. |
 | [score_summary.py](../../backend/app/domain/library/score_summary.py) | Sum up a score for the library: title, composer, first words, voices and instruments. |
 
@@ -652,6 +655,7 @@ How a score sounds: MIDI tracks, note timing and loudness.
 | [loudness.py](../../backend/app/exporters/sound/loudness.py) | How loud a part plays at each moment, from its dynamics and hairpins, as MIDI velocities. |
 | [midi_settings.py](../../backend/app/exporters/sound/midi_settings.py) | How exported MIDI files sound: their tempo and instrument. |
 | [midi_tracks.py](../../backend/app/exporters/sound/midi_tracks.py) | The tracks of an exported MIDI file: one per voice line, named after its part. |
+| [playback.py](../../backend/app/exporters/sound/playback.py) | The piece as the app plays it, by the same rules as the MIDI export. |
 | [signatures_for_export.py](../../backend/app/exporters/sound/signatures_for_export.py) | The signatures an exported measure is written with, filling in defaults where none is printed. |
 | [sounding_notes.py](../../backend/app/exporters/sound/sounding_notes.py) | The notes of a part as they sound: concert pitch, start and length in time, ties joined. |
 | [tie_marks.py](../../backend/app/exporters/sound/tie_marks.py) | Where each tie starts and stops, as files write ties. |
